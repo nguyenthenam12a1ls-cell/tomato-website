@@ -62,13 +62,25 @@ const placeOrder = async (userId, paymentMethod, amountUSD, address, items) => {
             throw new Error("Dữ liệu đơn hàng không hợp lệ");
         }
 
+        let finalAmount = amountUSD;
+        let currency = "usd";
+
+        if (paymentMethod === "vnpay" || paymentMethod === "cod") {
+            finalAmount = Math.round(amountUSD * USD_TO_VND_RATE);
+            currency = "vnd";
+        }
+
+        if (!["stripe", "vnpay", "cod"].includes(paymentMethod)) {
+            throw new Error("Phương thức thanh toán không hợp lệ");
+        }
+
         const result = await prisma.$transaction(async (tx) => {
             const newOrder = await tx.order.create({
                 data: {
                     userId,
-                    amount: amountUSD,
+                    amount: finalAmount,
                     originalAmount: amountUSD,
-                    currency: "usd",
+                    currency: currency,
                     paymentMethod,
                     email: address.email || "",
                     firstName: address.firstName || "",
@@ -162,12 +174,12 @@ const getStats = async () => {
 
     const revenueAggregate = await prisma.order.aggregate({
         _sum: {
-            amount: true,
+            originalAmount: true,
         },
         where: { payment: true }
     });
 
-    const totalRevenue = revenueAggregate._sum.amount || 0;
+    const totalRevenue = revenueAggregate._sum.originalAmount || 0;
 
     return { totalOrders, totalRevenue, totalUsers };
 };
@@ -187,7 +199,7 @@ const getMonthlyRevenue = async (year, month) => {
         const startDate = new Date(year, month - 1, 1);
         const endDate = new Date(year, month, 0, 23, 59, 59);
         const result = await prisma.order.aggregate({
-            _sum: { amount: true },
+            _sum: { originalAmount: true },
             where: {
                 payment: true,
                 createdAt: { gte: startDate, lte: endDate }
@@ -196,7 +208,7 @@ const getMonthlyRevenue = async (year, month) => {
 
         data.push({
             month: `Tháng ${month}`,
-            revenue: result._sum.amount || 0
+            revenue: result._sum.originalAmount || 0
         });
     }
     return data;

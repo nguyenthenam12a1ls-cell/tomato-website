@@ -139,15 +139,15 @@ const placeOrder = async (req, res, next) => {
         }
 
         if (paymentMethod === "vnpay") {
-            const vnpayAmount = Math.round(amountUSD * USD_TO_VND_RATE);
+            const vnpayAmount = newOrder.amount;
             const vnpayUrl = createVnpayUrl(req, newOrder.id.toString(), vnpayAmount);
 
             return sendSuccess(
                 res,
                 "Tạo link thanh toán thành công", {
                 session_url: vnpayUrl,
-                amount: amountUSD,
-                currency: "USD",
+                amount: vnpayAmount,
+                currency: "VND",
             });
         }
 

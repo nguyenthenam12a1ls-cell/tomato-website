@@ -137,6 +137,13 @@ const MyOrders = () => {
                 hour: '2-digit', minute:'2-digit'
               });
 
+              const formatOrderCurrency = (amount, currency) => {
+                  if (currency === 'vnd') {
+                      return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+                  }
+                  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+              };
+
               return (
                 <div key={index} className="bg-surface-container-lowest border border-outline-variant/50 rounded-2xl p-4 md:p-6 shadow-sm hover:shadow-md transition-shadow">
                   <div className="flex justify-between items-start mb-4">
@@ -169,7 +176,7 @@ const MyOrders = () => {
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center mt-stack-md gap-4">
                     <div>
                       <span className="text-on-surface-variant text-label-sm font-label-sm">Tổng cộng:</span>
-                      <p className="text-primary font-bold text-xl">${parseFloat(order.amount).toFixed(2)}</p>
+                      <p className="text-primary font-bold text-xl">{formatOrderCurrency(order.amount, order.currency)}</p>
                     </div>
                     <div className="flex gap-2 w-full md:w-auto">
                       {order.status === 'Food Processing' && (
@@ -239,7 +246,11 @@ const MyOrders = () => {
               
               <div className="mt-6 pt-4 border-t border-outline-variant/50 flex justify-between items-center">
                 <span className="font-bold text-lg">Tổng thanh toán:</span>
-                <span className="font-bold text-2xl text-primary">${parseFloat(selectedOrder.amount).toFixed(2)}</span>
+                <span className="font-bold text-2xl text-primary">{
+                    selectedOrder.currency === 'vnd' 
+                        ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedOrder.amount)
+                        : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(selectedOrder.amount)
+                }</span>
               </div>
             </div>
             

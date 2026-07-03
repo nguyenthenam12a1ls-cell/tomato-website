@@ -237,7 +237,11 @@ const Dashboard = () => {
                     <p className="recent-order-user">{o.address.firstName} {o.address.lastName}</p>
                   </div>
                   <div className="recent-order-price">
-                    <p className="recent-order-amount">{formatCurrency(o.amount)}</p>
+                    <p className="recent-order-amount">{
+                        o.currency === 'vnd' 
+                            ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(o.amount)
+                            : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(o.amount)
+                    }</p>
                     <span className={`status-badge ${o.status.replace(/\s+/g, '-').toLowerCase()}`}>{o.status}</span>
                   </div>
                 </div>
