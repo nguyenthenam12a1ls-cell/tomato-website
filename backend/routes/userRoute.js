@@ -1,5 +1,5 @@
 import express from 'express'
-import { loginUser, registerUser, logoutUser, getAdminData, getProfile, updateProfile, googleAuthCallback, forgotPassword, resetPassword } from '../controllers/userController.js'
+import { loginUser, registerUser, logoutUser, getAdminData, getProfile, updateProfile, googleAuthCallback, forgotPassword, resetPassword, changePassword } from '../controllers/userController.js'
 import authMiddleware from '../middleware/auth.js'
 import multer from 'multer'
 import passport from 'passport';
@@ -111,5 +111,5 @@ userRouter.get('/auth/google/callback', generalLimiter,
 // THÊM 2 ROUTE MỚI
 userRouter.post("/forgot-password", authLimiter, forgotPassword);
 userRouter.post("/reset-password/:token", authLimiter, resetPassword);
-
+userRouter.post('change-password', authMiddleware, changePassword);
 export default userRouter;

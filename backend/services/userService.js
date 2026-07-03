@@ -198,6 +198,39 @@ const resetPassword = async (token, newPassword) => {
     });
 }
 
+const changePassword = async (userId, currentPassword, newPassword) => {
+    const user = await prisma.user.findUnique({
+        where: { id: Number(userId) }
+    });
+
+    if (!user) {
+        throw new Error("Không tìm thấy người dùng");
+    }
+
+    if (!user.password) {
+        throw new Error("Tài khoản này đã đăng nhập bằng Google , không thể đổi mật khẩu");
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+
+    if (!isMatch) {
+        throw new Error("Mật khẩu không chính xác. Xin vui lòng nhập lại!");
+    }
+
+    if (newPassword.length < 8) {
+        throw new Error("Mật khẩu mới phải có ít nhất 8 ký tự");
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+
+    await prisma.user.update({
+        where: { id: Number(userId) },
+        data: { password: hashedPassword }
+    });
+};
+
 export const userService = {
     login,
     register,
@@ -205,5 +238,6 @@ export const userService = {
     getProfile,
     updateProfile,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    changePassword
 };

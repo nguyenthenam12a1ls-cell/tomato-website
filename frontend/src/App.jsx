@@ -24,6 +24,7 @@ const FoodDetails = lazy(() => import('./pages/FoodDetails/FoodDetails'));
 const Vouchers = lazy(() => import('./pages/Vouchers/Vouchers'));
 const Restaurants = lazy(() => import('./pages/Restaurants/Restaurants'));
 const RestaurantDetails = lazy(() => import('./pages/RestaurantDetails/RestaurantDetails'));
+const Settings = lazy(() => import('./pages/Settings/Settings'));
 
 const LoadingFallback = () => (
   <div className='verify' style={{minHeight: '60vh'}}>
@@ -70,6 +71,7 @@ const App = () => {
           <Route path='/vouchers' element={<Vouchers />} />
           <Route path='/restaurants' element={<Restaurants />} />
           <Route path='/restaurant/:id' element={<RestaurantDetails />} />
+          <Route path='/settings' element={<Settings />} />
         </Routes>
       </Suspense>
     </div>

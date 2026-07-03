@@ -44,6 +44,14 @@ const ProfileSidebar = () => {
                         <span className="text-[15px]">Đơn hàng của tôi</span>
                     </NavLink>
                     
+                    <NavLink 
+                        to="/settings" 
+                        className={({isActive}) => `flex items-center px-4 py-3 rounded-lg font-bold group transition-colors ${isActive ? 'bg-primary-container text-on-primary-container' : 'text-on-surface hover:bg-surface-container'}`}
+                    >
+                        <span className="material-symbols-outlined mr-3 group-hover:scale-110 transition-transform text-[20px]" style={{fontVariationSettings: "'FILL' 1"}}>settings</span>
+                        <span className="text-[15px]">Cài đặt</span>
+                    </NavLink>
+                    
                     <div className="pt-4 mt-4 border-t border-outline-variant/30">
                         <button onClick={handleLogout} className="flex items-center w-full px-4 py-3 text-error hover:bg-error-container transition-colors rounded-lg group">
                             <span className="material-symbols-outlined mr-3 group-hover:translate-x-1 transition-transform text-[20px]">logout</span>

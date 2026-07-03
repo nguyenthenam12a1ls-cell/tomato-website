@@ -118,6 +118,19 @@ const resetPassword = asyncHandler(async (req, res, next) => {
     sendSuccess(res, "Mật khẩu đã được cập nhật thành công.");
 });
 
+const changePassword = async (req, res, next) => {
+    try {
+        const userId = req.userId;
+        const { currentPassword, newPassword } = req.body;
+
+        await userService.changePassword(userId, currentPassword, newPassword);
+
+        sendSuccess(res, "Đổi mật khẩu thành công");
+    } catch (error) {
+        next(error);
+    }
+}
+
 
 export {
     loginUser,
@@ -128,5 +141,6 @@ export {
     updateProfile,
     googleAuthCallback,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    changePassword
 }
