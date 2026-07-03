@@ -131,25 +131,6 @@ const changePassword = async (req, res, next) => {
     }
 };
 
-const getAdminStats = async (req, res, next) => {
-    try {
-        const stats = await orderService.getStats();
-        res.json({ success: true, data: stats });
-    } catch (error) {
-        next(error);
-    }
-};
-
-const getAdminMonthlyRevenue = async (req, res, next) => {
-    try {
-        const year = parseInt(req.query.year) || new Date().getFullYear();
-
-        const data = await orderService.getMonthlyRevenuely(year);
-        res.json({ success: true, data });
-    } catch (error) {
-        next(error);
-    }
-}
 
 
 export {
@@ -163,6 +144,4 @@ export {
     forgotPassword,
     resetPassword,
     changePassword,
-    getAdminStats,
-    getAdminMonthlyRevenue
 }
