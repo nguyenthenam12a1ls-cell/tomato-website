@@ -175,22 +175,18 @@ const updateOrderStatus = async (orderId, status) => {
 
 const getStats = async () => {
     const totalOrders = await prisma.order.count();
-    const totalUsers = await prisma.user.count({
-        where: { role: "user" },
-    });
+    const totalUsers = await prisma.user.count();
 
     const revenueAggregate = await prisma.order.aggregate({
-        where: getRevenueQueryMatch(),
         _sum: {
             amount: true,
         },
+        where: { payment: true }
     });
 
     const totalRevenue = revenueAggregate._sum.amount || 0;
 
-    return ({
-        data: { totalOrders, totalRevenue, totalUsers },
-    });
+    return { totalOrders, totalRevenue, totalUsers };
 };
 
 const getRecentOrders = async () => {
@@ -203,29 +199,24 @@ const getRecentOrders = async () => {
 };
 
 const getMonthlyRevenue = async (year, month) => {
-    const start = new Date(year, month - 1, 1);
-    const end = new Date(year, month, 0);
+    const data = [];
+    for (let month = 1; month <= 12; month++) {
+        const startDate = new Date(year, month - 1, 1);
+        const endDate = new Date(year, month, 0, 23, 59, 59);
+        const result = await prisma.order.aggregate({
+            _sum: { amount: true },
+            where: {
+                payment: true,
+                createdAt: { gte: startDate, lte: endDate }
+            }
+        });
 
-    const orders = await getPaidOrdersInRange(start, end);
-    const grouped = new Map();
-
-    for (const order of orders) {
-        const dateKey = order.createdAt.toISOString().split("T")[0];
-        grouped.set(dateKey, (grouped.get(dateKey) || 0) + order.amount);
+        data.push({
+            month: `Tháng ${month}`,
+            revenue: result._sum.amount || 0
+        });
     }
-
-    const data = Array.from(grouped.entries()).map(([key, value]) => ({
-        key,
-        value,
-    }));
-
-    const chart = padDataForChart(
-        data,
-        start,
-        end,
-        `Doanh thu Tháng ${month}/${year}`
-    );
-    return chart;
+    return data;
 };
 
 const getQuarterlyRevenue = async (year, quarter) => {

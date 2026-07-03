@@ -401,6 +401,26 @@ const cancelOrder = async (req, res, next) => {
     }
 }
 
+const getAdminStats = async (req, res, next) => {
+    try {
+        const stats = await orderService.getStats();
+        res.json({ success: true, data: stats });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const getAdminMonthlyRevenue = async (req, res, next) => {
+    try {
+        const year = parseInt(req.query.year) || new Date().getFullYear();
+
+        const data = await orderService.getMonthlyRevenue(year);
+        res.json({ success: true, data });
+    } catch (error) {
+        next(error);
+    }
+}
+
 export {
     placeOrder,
     verifyOrder,
@@ -414,4 +434,6 @@ export {
     getMonthlyRevenue,
     getQuarterlyRevenue,
     getYearlyRevenue,
+    getAdminStats,
+    getAdminMonthlyRevenue
 };

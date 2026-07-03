@@ -111,5 +111,5 @@ userRouter.get('/auth/google/callback', generalLimiter,
 // THÊM 2 ROUTE MỚI
 userRouter.post("/forgot-password", authLimiter, forgotPassword);
 userRouter.post("/reset-password/:token", authLimiter, resetPassword);
-userRouter.post('change-password', authMiddleware, changePassword);
+userRouter.post('/change-password', authMiddleware, changePassword);
 export default userRouter;

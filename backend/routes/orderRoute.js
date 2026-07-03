@@ -1,5 +1,8 @@
 import express from "express"
-import { placeOrder, verifyOrder, vnpayReturn, userOrders, listOrders, cancelOrder, updateStatus, getStats, getRecentOrders, getQuarterlyRevenue, getMonthlyRevenue, getYearlyRevenue } from "../controllers/orderController.js"
+import {
+    placeOrder, verifyOrder, vnpayReturn, userOrders, listOrders, cancelOrder, updateStatus, getStats, getRecentOrders, getQuarterlyRevenue, getMonthlyRevenue, getYearlyRevenue, getAdminStats,
+    getAdminMonthlyRevenue
+} from "../controllers/orderController.js"
 import { generalLimiter } from "../middleware/rateLimiter.js";
 import authMiddleware from "../middleware/auth.js";
 import adminAuth from "../middleware/adminAuth.js";
@@ -77,5 +80,8 @@ orderRouter.get('/recent', generalLimiter, authMiddleware, adminAuth, getRecentO
 orderRouter.get('/quarterly', generalLimiter, authMiddleware, adminAuth, getQuarterlyRevenue);
 orderRouter.get('/monthly', generalLimiter, authMiddleware, adminAuth, getMonthlyRevenue);
 orderRouter.get('/yearly', generalLimiter, authMiddleware, adminAuth, getYearlyRevenue)
+// Thêm 2 dòng này vào danh sách router (trước export default orderRouter)
+orderRouter.get('/admin/stats', authMiddleware, getAdminStats);
+orderRouter.get('/admin/revenue/monthly', authMiddleware, getAdminMonthlyRevenue);
 
 export default orderRouter;
