@@ -84,7 +84,8 @@ const CartContextProvider = (props) => {
         totalAmount,
         // 2. THÊM VÀO CONTEXT VALUE
         searchTerm,
-        setSearchTerm 
+        setSearchTerm,
+        url
     };
 
     return (
