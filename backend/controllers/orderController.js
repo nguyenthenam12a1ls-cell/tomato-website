@@ -102,7 +102,7 @@ const placeOrder = async (req, res, next) => {
         const address = req.body.address || {};
         const items = Array.isArray(req.body.items) ? req.body.items : [];
 
-        const { newOrder, finalAmount, currency } = await orderService.placeOrder(userId, paymentMethod, amountUSD, address, items);
+        const { newOrder } = await orderService.placeOrder(userId, paymentMethod, amountUSD, address, items);
 
         if (paymentMethod === "stripe") {
             const line_items = items.map((item) => ({
@@ -131,7 +131,7 @@ const placeOrder = async (req, res, next) => {
             });
 
             return sendSuccess(res, "Tạo link thanh toán thành công", {
-                session_url: session.url, // hoặc vnpayUrl
+                session_url: session.url, 
                 amount: amountUSD,
                 currency: "USD"
             });
@@ -139,14 +139,15 @@ const placeOrder = async (req, res, next) => {
         }
 
         if (paymentMethod === "vnpay") {
-            const vnpayUrl = createVnpayUrl(req, newOrder.id.toString(), finalAmount);
+            const vnpayAmount = Math.round(amountUSD * USD_TO_VND_RATE);
+            const vnpayUrl = createVnpayUrl(req, newOrder.id.toString(), vnpayAmount);
 
             return sendSuccess(
                 res,
                 "Tạo link thanh toán thành công", {
                 session_url: vnpayUrl,
-                amount: finalAmount,
-                currency: "VND",
+                amount: amountUSD,
+                currency: "USD",
             });
         }
 

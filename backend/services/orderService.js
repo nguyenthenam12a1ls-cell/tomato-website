@@ -62,30 +62,13 @@ const placeOrder = async (userId, paymentMethod, amountUSD, address, items) => {
             throw new Error("Dữ liệu đơn hàng không hợp lệ");
         }
 
-        let finalAmount = amountUSD;
-        let currency = "usd";
-
-        if (paymentMethod === "vnpay") {
-            finalAmount = Math.round(amountUSD * USD_TO_VND_RATE);
-            currency = "vnd";
-        }
-        if (paymentMethod === "cod") {
-            finalAmount = Math.round(amountUSD * USD_TO_VND_RATE);
-            currency = "vnd";
-        }
-
-        if (!["stripe", "vnpay", "cod"].includes(paymentMethod)) {
-            throw new Error("Phương thức thanh toán không hợp lệ");
-        }
-
-
         const result = await prisma.$transaction(async (tx) => {
             const newOrder = await tx.order.create({
                 data: {
                     userId,
-                    amount: finalAmount,
+                    amount: amountUSD,
                     originalAmount: amountUSD,
-                    currency,
+                    currency: "usd",
                     paymentMethod,
                     email: address.email || "",
                     firstName: address.firstName || "",
