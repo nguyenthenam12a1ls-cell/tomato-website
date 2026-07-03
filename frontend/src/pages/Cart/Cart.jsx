@@ -283,33 +283,20 @@ const Cart = () => {
               <div className="bg-surface-container-lowest rounded-xl p-stack-md border border-outline-variant">
                 <h4 className="font-label-md text-label-md font-bold mb-stack-md">Thêm vào đơn cho đủ miễn ship</h4>
                 <div className="space-y-stack-sm">
-
-                  <div className="flex items-center gap-3 p-2 hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer group">
-                    <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0">
-                      <img className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCZTh_9VFS0Dq8hD7zTbJA2sxfdrDzfsBu5rwJ8-OtcwJemN_TqzAMwPNdsOFLkW5L0IIpvVXwO6ybXk2V5Hxgm8pVNshy8s1nAgbCXQzzqxnaNChrbqMqkuoWGSfhZooZgmY-XMzrCvJ_DpweNLvaGVaEaE0ddZGWSv21tS2sWaN1QVgQJIgRmCcBP4Xd9rGerCdT7-L2ek3Dr0Fj1Ixg9TnE4IY5HvGlwRCHFhBfJ2UXUV0-AUgw" alt="Coca" />
+                  {food_list.slice(0, 2).map((item, index) => (
+                    <div key={index} className="flex items-center gap-3 p-2 hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer group">
+                      <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 bg-surface-container">
+                        <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
+                      </div>
+                      <div className="flex-grow">
+                        <p className="text-label-sm text-label-sm font-bold group-hover:text-primary transition-colors line-clamp-1">{item.name}</p>
+                        <p className="text-label-sm text-label-sm text-primary font-bold">${item.price.toFixed(2)}</p>
+                      </div>
+                      <button onClick={() => addToCart(item.id)} className="text-primary hover:bg-primary-fixed-dim rounded-full p-1 transition-colors">
+                        <span className="material-symbols-outlined">add</span>
+                      </button>
                     </div>
-                    <div className="flex-grow">
-                      <p className="text-label-sm text-label-sm font-bold group-hover:text-primary transition-colors">Coca-Cola 330ml</p>
-                      <p className="text-label-sm text-label-sm text-primary font-bold">$1.50</p>
-                    </div>
-                    <button className="text-primary hover:bg-primary-fixed-dim rounded-full p-1">
-                      <span className="material-symbols-outlined">add</span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-3 p-2 hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer group">
-                    <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0">
-                      <img className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCnPLiEUi1s5tv49qUEEZVF1HophWhC41k0h2KV1LrvcKiZeRqk5Aabc_wOlCeJR_6EcVq0_TetPLA4KzbYmkzSyZkG8tf4fCb-soHJAWarljNRXjyMPMH7ony_EKg2bscZwnAXRtN-Y0qS9DTCpB9UhkFgbz9Hg8GwGmSdiT3ejmxDuXR0glsCMfGOb78ju3XK9fAojq3-fDkxQnW1VqreudKBAiVpAnRWA1NcYS51gK0UGjB54-M" alt="Fries" />
-                    </div>
-                    <div className="flex-grow">
-                      <p className="text-label-sm text-label-sm font-bold group-hover:text-primary transition-colors">Khoai tây chiên</p>
-                      <p className="text-label-sm text-label-sm text-primary font-bold">$2.50</p>
-                    </div>
-                    <button className="text-primary hover:bg-primary-fixed-dim rounded-full p-1">
-                      <span className="material-symbols-outlined">add</span>
-                    </button>
-                  </div>
-
+                  ))}
                 </div>
               </div>
             </div>

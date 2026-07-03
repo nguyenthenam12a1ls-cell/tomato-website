@@ -1,8 +1,23 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 const Vouchers = () => {
     const navigate = useNavigate();
+    const [voucherInput, setVoucherInput] = useState('');
+
+    const handleApplyVoucher = () => {
+        if (!voucherInput) {
+            toast.warning("Vui lòng nhập mã ưu đãi");
+            return;
+        }
+        if (voucherInput.toUpperCase() === 'TOMATO2024') {
+            toast.success("Áp dụng mã ưu đãi TOMATO2024 thành công! Giảm 50%");
+            navigate('/cart', { state: { discountPercent: 50, voucherCode: 'TOMATO2024' }});
+        } else {
+            toast.error("Mã ưu đãi không hợp lệ hoặc đã hết hạn!");
+        }
+    };
 
     return (
         <main className="max-w-container-max mx-auto px-4 md:px-margin-desktop py-stack-lg space-y-stack-xl mt-20">
@@ -36,8 +51,15 @@ const Vouchers = () => {
                     </div>
                 </div>
                 <div className="flex flex-col sm:flex-row w-full md:w-[400px] gap-stack-sm">
-                    <input className="flex-1 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none px-4 py-3 bg-surface-container-lowest text-body-md uppercase font-bold tracking-widest" placeholder="Ví dụ: TOMATO2024" type="text"/>
-                    <button className="bg-primary text-on-primary px-8 py-3 rounded-xl font-bold hover:bg-primary-container transition-colors shadow-sm">Áp dụng</button>
+                    <input 
+                        value={voucherInput} 
+                        onChange={(e) => setVoucherInput(e.target.value)} 
+                        className="flex-1 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none px-4 py-3 bg-surface-container-lowest text-body-md uppercase font-bold tracking-widest" 
+                        placeholder="Ví dụ: TOMATO2024" 
+                        type="text"
+                        onKeyDown={(e) => e.key === 'Enter' && handleApplyVoucher()}
+                    />
+                    <button onClick={handleApplyVoucher} className="bg-primary text-on-primary px-8 py-3 rounded-xl font-bold hover:bg-primary-container transition-colors shadow-sm">Áp dụng</button>
                 </div>
             </section>
 

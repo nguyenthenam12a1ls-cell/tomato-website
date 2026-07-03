@@ -75,7 +75,7 @@ const PlaceOrder = () => {
       let response = await axios.post(url + "/api/order/place", orderData, { headers: { token } });
       if (response.data.success) {
         if (paymentMethod === 'stripe' || paymentMethod === "vnpay") {
-          const { session_url } = response.data;
+          const session_url = response.data.data ? response.data.data.session_url : response.data.session_url;
           window.location.replace(session_url);
         } else if (paymentMethod === "cod") {
           setCartItems({});
