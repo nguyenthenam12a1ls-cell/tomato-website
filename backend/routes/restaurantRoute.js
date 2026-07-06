@@ -5,26 +5,7 @@ import {
 import authMiddleware from "../middleware/auth.js";
 import adminAuth from "../middleware/adminAuth.js";
 import { generalLimiter } from "../middleware/rateLimiter.js";
-import multer from "multer";
-import path from "path";
-
-// 1. Cấu hình Multer để upload ảnh nhà hàng
-const fileFilter = (req, file, cb) => {
-    const filetypes = /jpeg|jpg|png|webp/;
-    const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = filetypes.test(file.mimetype);
-    if (extname && mimetype) return cb(null, true);
-    cb(new Error("Chỉ chấp nhận file ảnh!"), false);
-};
-
-const storage = multer.diskStorage({
-    destination: "uploads",
-    filename: (req, file, cb) => {
-        return cb(null, `${Date.now()}-${file.originalname}`);
-    }
-});
-
-const upload = multer({ storage, fileFilter });
+import upload from "../middleware/upload.js";
 
 // Middleware nhỏ để trích xuất tên file ảnh và gắn vào req.body (do Controller của chúng ta lấy từ req.body)
 const processImages = (req, res, next) => {

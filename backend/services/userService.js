@@ -136,15 +136,7 @@ const updateProfile = async (userId, profileData, file) => {
     if (bio !== undefined) updateData.bio = bio;
 
     if (file) {
-        const newFileName = `${Date.now()}-${file.originalname}`;
-        const uploadsDir = path.join(__dirname, '..', 'uploads');
-        const imagePath = path.join(uploadsDir, newFileName);
-
-        if (!fs.existsSync(uploadsDir)) {
-            fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-        await fs.promises.writeFile(imagePath, file.buffer);
-        updateData.avatar = newFileName;
+        updateData.avatar = file.filename;
     }
 
     await prisma.user.update({

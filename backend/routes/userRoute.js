@@ -1,12 +1,12 @@
 import express from 'express'
 import { loginUser, registerUser, logoutUser, getAdminData, getProfile, updateProfile, googleAuthCallback, forgotPassword, resetPassword, changePassword } from '../controllers/userController.js'
 import authMiddleware from '../middleware/auth.js'
-import multer from 'multer'
+import upload from '../middleware/upload.js';
 import passport from 'passport';
 import { authLimiter, generalLimiter } from '../middleware/rateLimiter.js';
 import validate from "../middleware/validate.js";
 import { registerSchema, loginSchema } from "../validators/userValidator.js";
-const upload = multer({ storage: multer.memoryStorage() });
+
 const userRouter = express.Router();
 
 /**

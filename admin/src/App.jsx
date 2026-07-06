@@ -11,6 +11,7 @@ import Auth from './components/Auth/Auth'
 import Edit from './pages/Edit/Edit'
 import Dashboard from './pages/Dashboard/Dashboard'
 import { StoreContext } from './context/StoreContext' 
+import Vouchers from './pages/Vouchers/Vouchers'
 
 const App = () => {
   
@@ -37,6 +38,7 @@ const App = () => {
           <Route path='/add' element={<Add />}/>
           <Route path='/list' element={<List />}/>
           <Route path='/orders' element={<Orders />}/>
+          <Route path='/vouchers' element={<Vouchers />}/>
           <Route path='/edit/:foodId' element={<Edit />}/>
         </Routes>
       </div>
