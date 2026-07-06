@@ -7,6 +7,8 @@ import "./config/env.js";
 import cartRouter from "./routes/cartRoute.js";
 import orderRouter from "./routes/orderRoute.js";
 import voucherRouter from "./routes/voucherRoute.js";
+import reviewRouter from "./routes/reviewRoute.js";
+import wishlistRouter from "./routes/wishlistRoute.js";
 import cookieParser from "cookie-parser";
 import passport from "./config/passport.js";
 import morgan from "morgan";
@@ -39,6 +41,8 @@ app.use("/api/cart", cartRouter);
 app.use("/api/order", orderRouter);
 app.use('/api/voucher', voucherRouter);
 app.use('/api/restaurant', restaurantRouter);
+app.use('/api/review', reviewRouter);
+app.use('/api/wishlist', wishlistRouter);
 
 app.get("/", (req, res) => {
   res.send("API Working");

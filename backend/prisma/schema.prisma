@@ -27,6 +27,8 @@ model User {
 
   cart      Cart?
   orders    Order[]
+  reviews   Review[]
+  wishlists Wishlist[]
 }
 
 model Food {
@@ -41,7 +43,8 @@ model Food {
 
   cartItems   CartItem[]
   orderItems  OrderItem[]
-
+  reviews     Review[]
+  wishlists   Wishlist[]
   @@index([category])
 }
 
@@ -140,4 +143,25 @@ model Restaurant {
   isOpen          Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  rating    Int      
+  comment   String   
+  userId    Int      
+  foodId    Int      
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food      Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
+}
+
+model Wishlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  foodId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food      Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  @@unique([userId, foodId])
 }

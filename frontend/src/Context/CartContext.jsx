@@ -8,9 +8,8 @@ export const CartContext = createContext(null);
 const CartContextProvider = (props) => {
     
     const [cartItems, setCartItems] = useState({});
-    
-    // 1. THÊM STATE CHO TÌM KIẾM
-    const [searchTerm, setSearchTerm] = useState(""); 
+    const [searchTerm, setSearchTerm] = useState("");
+    const [wishlist, setWishlist] = useState([]); // Set chứa các foodId đã thích
 
     const { token, url } = useContext(AuthContext); 
 
@@ -69,8 +68,37 @@ const CartContextProvider = (props) => {
     useEffect(() => {
         if (token && url) {
             loadCartData(token);
+            fetchWishlist(token);
+        } else {
+            setWishlist([]);
         }
-    }, [token, url]); 
+    }, [token, url]);
+
+    const fetchWishlist = async (currentToken) => {
+        try {
+            const res = await axios.get(url + "/api/wishlist/my", { headers: { token: currentToken } });
+            if (res.data.success) {
+                // Lưu dạng Set các foodId để check nhanh
+                setWishlist(res.data.data.map(item => item.foodId));
+            }
+        } catch (e) {
+            console.error("Không thể tải wishlist", e);
+        }
+    };
+
+    const toggleWishlist = async (foodId) => {
+        if (!token) return;
+        try {
+            await axios.post(url + "/api/wishlist/toggle", { foodId }, { headers: { token } });
+            setWishlist(prev =>
+                prev.includes(foodId)
+                    ? prev.filter(id => id !== foodId)
+                    : [...prev, foodId]
+            );
+        } catch (e) {
+            console.error("Lỗi toggle wishlist", e);
+        }
+    };
 
 
     const contextValue = {
@@ -82,10 +110,11 @@ const CartContextProvider = (props) => {
         addToCart,
         removeFromCart,
         totalAmount,
-        // 2. THÊM VÀO CONTEXT VALUE
         searchTerm,
         setSearchTerm,
-        url
+        url,
+        wishlist,
+        toggleWishlist,
     };
 
     return (

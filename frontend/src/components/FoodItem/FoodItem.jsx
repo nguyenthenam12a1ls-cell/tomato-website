@@ -3,10 +3,11 @@ import { assets } from '../../assets/assets.js';
 import { CartContext } from '../../Context/CartContext.jsx';
 import { useAuth } from '../../Context/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 const FoodItem = ({ id, name, price, description, image }) => {
-    const { cartItems, addToCart, removeFromCart } = useContext(CartContext);
-    const { url } = useAuth();
+    const { cartItems, addToCart, removeFromCart, wishlist, toggleWishlist } = useContext(CartContext);
+    const { url, token } = useAuth();
     const navigate = useNavigate();
 
     return (
@@ -20,6 +21,20 @@ const FoodItem = ({ id, name, price, description, image }) => {
                     src={url + "/images/" + image} 
                     alt={name} 
                 />
+                {/* Nút tim Wishlist */}
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        if (!token) return toast.warning("Vui lòng đăng nhập để lưu món yêu thích!");
+                        toggleWishlist(id);
+                    }}
+                    className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center shadow-md hover:scale-110 transition-transform"
+                >
+                    <span 
+                        className={`material-symbols-outlined text-[18px] ${wishlist.includes(id) ? 'text-red-500' : 'text-on-surface-variant'}`}
+                        style={{ fontVariationSettings: wishlist.includes(id) ? "'FILL' 1" : "'FILL' 0" }}
+                    >favorite</span>
+                </button>
             </div>
             
             {!cartItems[id] ? (

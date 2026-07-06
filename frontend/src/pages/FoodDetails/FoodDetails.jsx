@@ -3,21 +3,59 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { CartContext } from '../../Context/CartContext';
 import { useAuth } from '../../Context/AuthContext';
 import { assets } from '../../assets/assets';
+import axios from 'axios';
+import { toast } from 'react-toastify';
 
 const FoodDetails = () => {
     const { foodId } = useParams();
     const navigate = useNavigate();
     const { food_list, cartItems, addToCart, removeFromCart } = useContext(CartContext);
-    const { url } = useAuth();
+    const { url, token } = useAuth();
     
     const [food, setFood] = useState(null);
     const [quantity, setQuantity] = useState(1);
     const [selectedSize, setSelectedSize] = useState('small');
 
+    // Review States
+    const [reviews, setReviews] = useState([]);
+    const [rating, setRating] = useState(5);
+    const [comment, setComment] = useState("");
+
+    const fetchReviews = async (id) => {
+        try {
+            const res = await axios.get(`${url}/api/review/food/${id}`);
+            if(res.data.success) setReviews(res.data.data);
+        } catch (error) {
+            console.log("Error fetching reviews", error);
+        }
+    };
+
+    const submitReview = async (e) => {
+        e.preventDefault();
+        if (!token) return toast.warning("Vui lòng đăng nhập để đánh giá");
+        try {
+            const actualId = food._id || food.id;
+            const res = await axios.post(`${url}/api/review/add`, {
+                foodId: actualId,
+                rating,
+                comment
+            }, { headers: { token } });
+            
+            if(res.data.success) {
+                toast.success("Đánh giá thành công!");
+                setComment("");
+                fetchReviews(actualId);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Lỗi khi đánh giá");
+        }
+    };
+
     useEffect(() => {
         if (food_list && food_list.length > 0) {
             const foundFood = food_list.find(item => String(item._id) === String(foodId) || String(item.id) === String(foodId));
             setFood(foundFood);
+            if (foundFood) fetchReviews(foundFood._id || foundFood.id);
         }
     }, [food_list, foodId]);
 
@@ -178,6 +216,52 @@ const FoodDetails = () => {
                                         <input className="sr-only peer" name="spicy" type="radio"/>
                                         <div className="px-4 py-2 border border-outline-variant rounded-full font-label-md text-label-md peer-checked:bg-on-tertiary-fixed peer-checked:text-white transition-all">Nhiều</div>
                                     </label>
+                                </div>
+                            </section>
+
+                            {/* Reviews Section */}
+                            <section className="mt-8">
+                                <h3 className="font-headline-md text-[18px] md:text-body-lg text-on-tertiary-fixed mb-stack-sm font-bold">Đánh giá khách hàng</h3>
+                                
+                                {/* Form */}
+                                <form onSubmit={submitReview} className="mb-6 p-4 bg-surface-container rounded-xl">
+                                    <div className="flex gap-2 mb-2">
+                                        {[1,2,3,4,5].map(star => (
+                                            <span 
+                                                key={star} 
+                                                onClick={() => setRating(star)}
+                                                className={`material-symbols-outlined cursor-pointer text-[24px] ${star <= rating ? 'text-[#ffc107]' : 'text-outline-variant'}`}
+                                                style={{fontVariationSettings: star <= rating ? "'FILL' 1" : "'FILL' 0"}}
+                                            >star</span>
+                                        ))}
+                                    </div>
+                                    <textarea 
+                                        value={comment}
+                                        onChange={(e) => setComment(e.target.value)}
+                                        className="w-full rounded-xl border border-outline-variant bg-surface-container-lowest p-3 outline-none" 
+                                        placeholder="Để lại bình luận của bạn..." 
+                                        required
+                                    ></textarea>
+                                    <button type="submit" className="mt-2 bg-primary text-white px-4 py-2 rounded-lg font-bold">Gửi đánh giá</button>
+                                </form>
+
+                                {/* List */}
+                                <div className="space-y-4">
+                                    {reviews.map((rv, idx) => (
+                                        <div key={idx} className="flex gap-4 p-4 border-b border-outline-variant/30">
+                                            <div className="w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center font-bold text-on-surface-variant overflow-hidden">
+                                                {rv.user?.avatar ? <img src={url + "/images/" + rv.user.avatar} className="w-full h-full object-cover"/> : rv.user?.name?.[0]}
+                                            </div>
+                                            <div>
+                                                <h4 className="font-bold text-label-md">{rv.user?.name || "Khách hàng"}</h4>
+                                                <div className="flex text-[#ffc107] text-[14px]">
+                                                    {Array(rv.rating).fill('★').join('')}{Array(5-rv.rating).fill('☆').join('')}
+                                                </div>
+                                                <p className="text-body-md text-on-surface mt-1">{rv.comment}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {reviews.length === 0 && <p className="text-on-surface-variant text-sm italic">Chưa có đánh giá nào. Hãy là người đầu tiên!</p>}
                                 </div>
                             </section>
 
