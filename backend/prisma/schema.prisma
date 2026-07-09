@@ -45,6 +45,7 @@ model Food {
   orderItems  OrderItem[]
   reviews     Review[]
   wishlists   Wishlist[]
+  flashSales FlashSale[]
   @@index([category])
 }
 
@@ -165,3 +166,16 @@ model Wishlist {
   food      Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
   @@unique([userId, foodId])
 }
+
+model FlashSale {
+  id              Int      @id @default(autoincrement())
+  foodId          Int      @unique  // Mỗi món chỉ có 1 flash sale active
+  discountPercent Float              // Mức giảm giá (%)
+  salePrice       Float              // Giá sau khi giảm
+  endsAt          DateTime           // Thời điểm kết thúc sale
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  food            Food     @relation(fields: [foodId], references: [id], onDelete: Cascade)
+}
+
