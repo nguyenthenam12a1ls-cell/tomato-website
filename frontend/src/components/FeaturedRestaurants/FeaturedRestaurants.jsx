@@ -53,10 +53,10 @@ const FeaturedRestaurants = () => {
                             className="bg-surface rounded-2xl overflow-hidden shadow-md card-hover group cursor-pointer border border-outline-variant/30 flex flex-col"
                         >
                             <div className="h-36 relative overflow-hidden">
-                                <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={getImageUrl(rest.image)} alt={rest.name} />
+                                <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={getImageUrl(rest.image)} alt={rest.name} loading="lazy" />
                                 {rest.isOpen && <div className="absolute top-3 right-3 bg-green-500 text-white px-2 py-1 rounded-lg text-label-sm font-bold shadow-sm backdrop-blur-sm bg-opacity-90">Mở cửa</div>}
                                 <div className="absolute -bottom-6 left-4 w-14 h-14 rounded-full border-4 border-surface shadow-md bg-white overflow-hidden z-10">
-                                    <img className="w-full h-full object-cover" src={getImageUrl(rest.logo)} alt="Logo" />
+                                    <img className="w-full h-full object-cover" src={getImageUrl(rest.logo)} alt="Logo" loading="lazy" />
                                 </div>
                             </div>
                             <div className="pt-8 p-4 flex-grow flex flex-col">

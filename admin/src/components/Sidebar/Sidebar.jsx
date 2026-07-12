@@ -33,6 +33,10 @@ const Sidebar = () => {
             <img src={assets.add_icon} alt="" />
             <p>Vouchers</p>
         </NavLink >
+        <NavLink to='/flashsales'className="sidebar-option">
+            <img src={assets.order_icon} alt="" />
+            <p>Flash Sales</p>
+        </NavLink >
     </div>
     </div>
   )

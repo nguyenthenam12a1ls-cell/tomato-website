@@ -8,7 +8,8 @@ import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from 'react-toastify'; 
 import { useAuth } from './Context/AuthContext'; 
 import ScrollToTop from './components/ScrollToTop/ScrollToTop';
-import Chatbot from './components/Chatbot/Chatbot'; // Import Chatbot
+import Chatbot from './components/Chatbot/Chatbot';
+import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
 
 const Cart = lazy(() => import('./pages/Cart/Cart'));
 const PlaceOrder = lazy(() => import('./pages/PlaceOrder/PlaceOrder'));
@@ -54,26 +55,28 @@ const App = () => {
     <div className='app'>
       <Navbar setShowLogin={setShowLogin}/>  
       <ScrollToTop />
-      <Suspense fallback={<LoadingFallback />}>
-        <Routes>
-          <Route path='/' element={<Home/>}/>
-          <Route path='/cart' element={<Cart/>}/>
-          <Route path='/order' element={<PlaceOrder/>}/>
-          <Route path='/verify' element={<Verify />} />
-          <Route path='/myorders' element={<MyOrders />} />
-          <Route path='/profile' element={<Profile />} />
-          <Route path='/forgot-password' element={<ForgotPassword />} />
-          <Route path='/reset-password/:token' element={<ResetPassword />} />
-          <Route path='/about-us' element={<AboutUs />} />
-          <Route path='/delivery' element={<Delivery />} />
-          <Route path='/privacy-policy' element={<PrivacyPolicy />} />
-          <Route path='/food/:foodId' element={<FoodDetails />} />
-          <Route path='/vouchers' element={<Vouchers />} />
-          <Route path='/restaurants' element={<Restaurants />} />
-          <Route path='/restaurant/:id' element={<RestaurantDetails />} />
-          <Route path='/settings' element={<Settings />} />
-        </Routes>
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingFallback />}>
+          <Routes>
+            <Route path='/' element={<Home/>}/>
+            <Route path='/cart' element={<Cart/>}/>
+            <Route path='/order' element={<PlaceOrder/>}/>
+            <Route path='/verify' element={<Verify />} />
+            <Route path='/myorders' element={<MyOrders />} />
+            <Route path='/profile' element={<Profile />} />
+            <Route path='/forgot-password' element={<ForgotPassword />} />
+            <Route path='/reset-password/:token' element={<ResetPassword />} />
+            <Route path='/about-us' element={<AboutUs />} />
+            <Route path='/delivery' element={<Delivery />} />
+            <Route path='/privacy-policy' element={<PrivacyPolicy />} />
+            <Route path='/food/:foodId' element={<FoodDetails />} />
+            <Route path='/vouchers' element={<Vouchers />} />
+            <Route path='/restaurants' element={<Restaurants />} />
+            <Route path='/restaurant/:id' element={<RestaurantDetails />} />
+            <Route path='/settings' element={<Settings />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </div>
     <Footer/>
 

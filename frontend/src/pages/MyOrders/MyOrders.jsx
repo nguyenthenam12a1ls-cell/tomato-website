@@ -3,6 +3,7 @@ import { AuthContext } from '../../Context/AuthContext';
 import axios from 'axios';
 import ProfileSidebar from '../../components/ProfileSidebar/ProfileSidebar';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 const MyOrders = () => {
   const [data, setData] = useState([]);
@@ -32,16 +33,16 @@ const MyOrders = () => {
     try {
       const res = await axios.post(url + `/api/order/${orderId}/cancel`, {}, { headers: { token } });
       if (res.data.success) {
-        alert("Hủy đơn thành công!");
+        toast.success("Hủy đơn thành công!");
         fetchOrders(filterMap[activeFilter]);
         if(selectedOrder && selectedOrder.id === orderId) {
             setSelectedOrder(null);
         }
       } else {
-        alert(res.data.message);
+        toast.error(res.data.message);
       }
     } catch (error) {
-        alert(error.response?.data?.message || "Có lỗi xảy ra");
+        toast.error(error.response?.data?.message || "Có lỗi xảy ra");
     }
   };
 

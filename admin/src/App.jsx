@@ -12,6 +12,7 @@ import Edit from './pages/Edit/Edit'
 import Dashboard from './pages/Dashboard/Dashboard'
 import { StoreContext } from './context/StoreContext' 
 import Vouchers from './pages/Vouchers/Vouchers'
+import FlashSales from './pages/FlashSales/FlashSales'
 
 const App = () => {
   
@@ -39,6 +40,7 @@ const App = () => {
           <Route path='/list' element={<List />}/>
           <Route path='/orders' element={<Orders />}/>
           <Route path='/vouchers' element={<Vouchers />}/>
+          <Route path='/flashsales' element={<FlashSales />}/>
           <Route path='/edit/:foodId' element={<Edit />}/>
         </Routes>
       </div>

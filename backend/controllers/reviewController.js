@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { sendSuccess } from '../utils/response.js';
 import AppError from '../utils/AppError.js';
-import asyncHandler from '../middleware/asyncHandler.js';
+import asyncHandler from '../utils/asyncHandler.js';
 
 // 1. Thêm đánh giá mới (Dành cho Khách hàng đã đăng nhập)
 const addReview = asyncHandler(async (req, res) => {
@@ -15,6 +15,11 @@ const addReview = asyncHandler(async (req, res) => {
     if (rating < 1 || rating > 5) {
         throw new AppError("Rating phải nằm giữa 1 đến 5 sao", 400);
     }
+
+    if (!comment || comment.trim() === '') {
+        throw new AppError("Vui lòng nhập nội dung đánh giá", 400);
+    }
+
     // 2. Tùy chọn nâng cao: Bạn có thể kiểm tra xem userId này đã từng mua món foodId này chưa? (Gợi ý: Tìm trong OrderItem xem có không)
     const order = await prisma.orderItem.findFirst({
         where: {

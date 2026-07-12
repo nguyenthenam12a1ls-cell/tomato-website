@@ -3,6 +3,7 @@ import { assets } from '../../assets/assets';
 import { useAuth } from '../../Context/AuthContext';
 import axios from "axios";
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 
 const LoginPopup = ({ setShowLogin }) => {
     const { url, setToken } = useAuth();
@@ -36,7 +37,7 @@ const LoginPopup = ({ setShowLogin }) => {
             localStorage.setItem("token", response.data.token);
             setShowLogin(false);
         } else {
-            alert(response.data.message);
+            toast.error(response.data.message);
         }
     };
 

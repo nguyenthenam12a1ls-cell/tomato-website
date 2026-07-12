@@ -19,7 +19,8 @@ const FoodItem = ({ id, name, price, description, image }) => {
                 <img 
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
                     src={url + "/images/" + image} 
-                    alt={name} 
+                    alt={name}
+                    loading="lazy"
                 />
                 {/* Nút tim Wishlist */}
                 <button

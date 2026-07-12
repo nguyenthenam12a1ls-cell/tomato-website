@@ -18,12 +18,16 @@ import restaurantRouter from "./routes/restaurantRoute.js";
 import globalErrorHandler from "./middleware/errorMiddleware.js";
 import swaggerUi from 'swagger-ui-express';
 import specs from './config/swagger.js';
-
+import recommendationRouter from "./routes/recommendationRoute.js";
+import flashSaleRouter from "./routes/flashSaleRoute.js";
 const app = express();
 const port = 4000;
 
 app.use(express.json({ type: "application/json" }));
-app.use(cors({ origin: true, credentials: true }));
+app.use(cors({
+  origin: process.env.FRONTEND_URL || "http://localhost:5174",
+  credentials: true
+}));
 app.use(cookieParser());
 app.use(passport.initialize());
 app.use(helmet({
@@ -43,7 +47,8 @@ app.use('/api/voucher', voucherRouter);
 app.use('/api/restaurant', restaurantRouter);
 app.use('/api/review', reviewRouter);
 app.use('/api/wishlist', wishlistRouter);
-
+app.use("/api/recommendations", recommendationRouter);
+app.use('/api/flashsale', flashSaleRouter);
 app.get("/", (req, res) => {
   res.send("API Working");
 });
@@ -51,7 +56,6 @@ app.get("/", (req, res) => {
 app.use(globalErrorHandler);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
-
 if (process.env.NODE_ENV !== "test") {
   app.listen(port, () => {
     console.log(`Server started on http://localhost:${port}`);

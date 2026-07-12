@@ -94,7 +94,8 @@ const FlashSale = () => {
                             <img 
                                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
                                 src={url + "/images/" + item.food.image} 
-                                alt={item.food.name} 
+                                alt={item.food.name}
+                                loading="lazy"
                             />
                         </div>
                         <div className="p-4">

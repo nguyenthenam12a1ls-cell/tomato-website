@@ -1,15 +1,16 @@
 import { prisma } from '../config/prisma.js';
 import { sendSuccess } from '../utils/response.js';
 import AppError from '../utils/AppError.js';
-import asyncHandler from '../middleware/asyncHandler.js';
+import asyncHandler from '../utils/asyncHandler.js';
 
 // 1. Thêm/Xóa món ăn khỏi danh sách yêu thích (Toggle)
 const toggleWishlist = asyncHandler(async (req, res) => {
     const { foodId } = req.body;
+
+    if (!foodId) throw new AppError("foodId là bắt buộc", 400);
+
     const userId = req.userId; // Từ authMiddleware
 
-    // TODO:
-    // - Dùng prisma.wishlist.findUnique (kết hợp @@unique) để kiểm tra xem đã thả tim chưa.
     const wishlist = await prisma.wishlist.findUnique({
         where: {
             userId_foodId: {

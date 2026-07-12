@@ -1,241 +1,122 @@
-# Tomato Food Delivery Platform
+# 🍅 Tomato - Fullstack Food Delivery Web Application
 
-Modern food ordering platform with a customer app, admin dashboard, and Express API backed by Prisma and PostgreSQL.
+<div align="center">
+  <!-- Thêm link video demo hoặc ảnh chụp màn hình chính vào đây -->
+  <img src="./frontend/public/placeholder.jpg" alt="Tomato Homepage" width="800"/>
+  
+  <p><strong>Nền tảng đặt đồ ăn trực tuyến hiện đại, nhanh chóng và cá nhân hóa.</strong></p>
+</div>
 
-## Overview
+## 🌟 Giới thiệu
+Tomato là một ứng dụng Fullstack Food Delivery hoàn chỉnh được xây dựng từ con số 0. Dự án cung cấp trải nghiệm mua sắm mượt mà cho người dùng cuối (User) và một hệ thống quản trị mạnh mẽ dành cho cửa hàng (Admin), tập trung vào hiệu năng, bảo mật và trải nghiệm người dùng (UX/UI).
 
-This repository contains three applications:
+## 🚀 Tính năng nổi bật
 
-- `frontend` for the customer-facing ordering experience
-- `admin` for internal food, order, and dashboard management
-- `backend` for authentication, cart, order, payment, and data access APIs
+### Dành cho Khách hàng (End-User)
+- **Auth & Bảo mật:** Xác thực JWT, đăng nhập bằng Google OAuth 2.0. Đổi/Quên mật khẩu an toàn.
+- **Mua sắm thông minh:** 
+  - Giao diện giỏ hàng mượt mà.
+  - Tích hợp tính năng **Flash Sale** (đếm ngược thời gian thực, tự động tính giá sale).
+  - Tích hợp Voucher/Promo code giảm giá (theo % hoặc số tiền cố định, điều kiện đơn tối thiểu).
+- **Gợi ý Cá nhân hóa (AI Recommendation):** Gợi ý món ăn dựa trên lịch sử mua hàng của người dùng (Category tracking).
+- **Thanh toán Đa kênh:** 
+  - Thanh toán khi nhận hàng (COD).
+  - Thanh toán thẻ quốc tế qua **Stripe**.
+  - Thanh toán nội địa qua **VNPay**.
+- **Quản lý Cá nhân:**
+  - Theo dõi lịch sử đơn hàng và trạng thái trực tiếp.
+  - Hủy đơn hàng (khi đang xử lý).
+  - Quản lý danh sách Yêu thích (Wishlist).
+  - Đánh giá và bình luận món ăn (Reviews).
+- **Tương tác:** Trợ lý ảo Chatbot (FAQ) tự động giải đáp thắc mắc.
 
-The backend now uses `Prisma + PostgreSQL` as the primary data layer.
+### Dành cho Quản trị viên (Admin Panel)
+- **Quản lý Thực đơn & Nhà hàng:** Thêm, sửa, xóa món ăn, upload ảnh qua Multer.
+- **Quản lý Đơn hàng:** Xem danh sách, cập nhật trạng thái đơn (Processing, Out for delivery, Delivered).
+- **Hệ thống Marketing:** Tạo Flash Sale, phát hành Voucher với giới hạn số lần dùng và ngày hết hạn.
 
-## Architecture Notes
+## 🛠️ Công nghệ sử dụng (Tech Stack)
 
-The backend has been migrated to Prisma + PostgreSQL. Responses are modeled for the relational schema and the runtime uses Prisma + PostgreSQL.
+### Frontend
+- **React.js 18** (Vite)
+- **Tailwind CSS** (Styling & Responsive Design)
+- **React Router DOM** (Routing)
+- **React Query (TanStack Query)** (Data Fetching & Caching)
+- **Zustand / Context API** (State Management)
 
-## Tech Stack
+### Backend
+- **Node.js & Express.js**
+- **Prisma ORM** (Database Management)
+- **PostgreSQL** (Database)
+- **JWT & Passport.js** (Authentication & OAuth)
+- **Multer** (Image Upload)
+- **Stripe & VNPay SDK** (Payment Gateway)
+- **Swagger** (API Documentation)
 
-| Layer | Stack |
-| --- | --- |
-| Frontend | React 19, Vite, React Router, Axios, React Query, React Toastify |
-| Admin | React 19, Vite, Axios, Chart.js, React Toastify |
-| Backend | Node.js, Express, Prisma ORM, PostgreSQL, JWT, Passport, Multer, Nodemailer |
-| Payments | Stripe, VNPay |
+### Architecture & Security
+- Rate Limiting (express-rate-limit)
+- Security Headers (Helmet)
+- Error Boundary & Global Error Handling (asyncHandler)
+- Lazy Loading & Image Optimization
 
-## Core Features
+## 💻 Hướng dẫn Cài đặt & Chạy Local
 
-### 👤 Customer App (Frontend)
-- **Authentication & Security:** Secure Email/Password registration & login with JWT, Google OAuth 2.0 integration, and token-based password reset via email.
-- **Dynamic Theming:** Native Light/Dark Mode toggle persisted in LocalStorage via a custom React Theme Context.
-- **Responsive Shell:** Sticky glassmorphic navbar, responsive Mobile Drawer menu with background scroll lock.
-- **Food Directory & Search:** Categorized food selection explorer, search query filtering, and detailed product/food pages (`/food/:foodId`).
-- **Interactive Cart & Checkout:** Persistent cart item quantity tracking, multi-gateway checkout via Stripe (mock card processing) and VNPay (Sandbox integration).
-- **Order Management:** "My Orders" customer portal tracking historical purchases and delivery status.
-- **AI FAQ Chatbot:** Floating AI chatbot overlay (accessible after logging in) assisting customers with standard FAQs.
-- **Real-time Toasts:** Interactive notifications for cart modifications and auth checks via React Toastify.
+### Yêu cầu hệ thống
+- Node.js (v18 trở lên)
+- PostgreSQL (Cài đặt local hoặc dùng DBaaS như Supabase/Neon)
 
-### 📊 Admin Panel
-- **Analytics Dashboard:** Graphical reports for revenue and orders using Chart.js (monthly, quarterly, yearly metrics).
-- **Catalog Management:** Administrative interface to add, update, list, and delete food items.
-- **Order Logistics:** Real-time order status tracking and status updating (e.g., updating statuses from "Food Processing" to "Delivered").
-- **User Role Authentication:** Protection mechanisms restricting general users from accessing administrative endpoints.
-
-
-## Repository Structure
-
-```text
-tomato-website/
-|-- backend/
-|   |-- config/
-|   |-- controllers/
-|   |-- middleware/
-|   |-- prisma/
-|   |   |-- migrations/
-|   |   `-- schema.prisma
-|   |-- routes/
-|   |-- uploads/
-|   |-- utils/
-|   |-- server.js
-|   `-- package.json
-|-- frontend/
-|   |-- public/
-|   |-- src/
-|   `-- package.json
-`-- admin/
-    |-- public/
-    |-- src/
-    `-- package.json
+### 1. Clone dự án
+```bash
+git clone https://github.com/yourusername/tomato-website.git
+cd tomato-website
 ```
 
-## Data Model
+### 2. Cài đặt Backend
+```bash
+cd backend
+npm install
+```
+- Tạo file `.env` trong thư mục `backend` và điền các biến môi trường (xem file `.env.example`).
+- Chạy Prisma Migration để tạo bảng trong Database:
+```bash
+npx prisma migrate dev --name init
+npx prisma generate
+```
+- Khởi động server Backend:
+```bash
+npm run dev
+```
+*(Backend sẽ chạy ở `http://localhost:4000`, tài liệu API Swagger tại `http://localhost:4000/api-docs`)*
 
-Current main Prisma models:
-
-- `User`
-- `Food`
-- `Cart`
-- `CartItem`
-- `Order`
-- `OrderItem`
-
-Schema source:
-
-- [backend/prisma/schema.prisma](backend/prisma/schema.prisma)
-
-## Environment Setup
-
-Create `backend/.env` with values similar to:
-
+### 3. Cài đặt Frontend
+```bash
+cd ../frontend
+npm install
+```
+- Tạo file `.env` trong thư mục `frontend`:
 ```env
-DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DB_NAME
-
-NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
-ADMIN_URL=http://localhost:5174
-
-JWT_SECRET=your_jwt_secret
-SESSION_SECRET=your_session_secret
-
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-
-SMTP_USER=your_smtp_user
-SMTP_PASS=your_smtp_password
-SENDER_EMAIL=your_sender_email
-EMAIL_USER=your_email
-EMAIL_PASS=your_email_app_password
-
-STRIPE_SECRET_KEY=your_stripe_secret_key
-VNP_TMNCODE=your_vnpay_tmn_code
-VNP_HASHSECRET=your_vnpay_hash_secret
-VNP_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+VITE_API_URL=http://localhost:4000
 ```
-
-## Getting Started
-
-### 1. Install dependencies
-
-Backend:
-
+- Khởi động Frontend:
 ```bash
-cd backend
+npm run dev
+```
+*(Frontend sẽ chạy ở `http://localhost:5174` hoặc port tương tự do Vite cấp)*
+
+### 4. Cài đặt Admin Panel
+```bash
+cd ../admin
 npm install
 ```
-
-Frontend:
-
+- Khởi động Admin Panel:
 ```bash
-cd frontend
-npm install
-```
-
-Admin:
-
-```bash
-cd admin
-npm install
-```
-
-### 2. Apply Prisma migrations
-
-Production-style migration:
-
-```bash
-cd backend
-npx prisma migrate deploy
-```
-
-Local development migration:
-
-```bash
-cd backend
-npx prisma migrate dev
-```
-
-### 3. Start the applications
-
-Backend:
-
-```bash
-cd backend
-npm run server
-```
-
-Frontend:
-
-```bash
-cd frontend
 npm run dev
 ```
 
-Admin:
+## 📸 Ảnh chụp màn hình (Screenshots)
+*(Chèn ảnh chụp màn hình các trang chính: Homepage, Cart, Profile, Admin Dashboard vào đây để làm nổi bật README)*
 
-```bash
-cd admin
-npm run dev
-```
-
-## API Summary
-
-### User
-
-- `POST /api/user/register`
-- `POST /api/user/login`
-- `POST /api/user/logout`
-- `POST /api/user/getadmin`
-- `GET /api/user/profile`
-- `PUT /api/user/update`
-- `GET /api/user/auth/google`
-- `GET /api/user/auth/google/callback`
-- `POST /api/user/forgot-password`
-- `POST /api/user/reset-password/:token`
-
-### Food
-
-- `GET /api/food/list`
-- `GET /api/food/get/:foodId`
-- `POST /api/food/add`
-- `POST /api/food/update`
-- `POST /api/food/remove`
-
-### Cart
-
-- `POST /api/cart/add`
-- `POST /api/cart/remove`
-- `POST /api/cart/get`
-
-### Order
-
-- `POST /api/order/place`
-- `POST /api/order/verify`
-- `GET /api/order/vnpay_return`
-- `POST /api/order/userorders`
-- `GET /api/order/list`
-- `POST /api/order/status`
-- `GET /api/order/stats`
-- `GET /api/order/recent`
-- `GET /api/order/monthly`
-- `GET /api/order/quarterly`
-- `GET /api/order/yearly`
-
-## Current Backend Status
-
-Backend migration is now applied in the main runtime path:
-
-- `server.js` uses Prisma + PostgreSQL
-- `userController.js` uses Prisma
-- `passport.js` uses Prisma
-- `cartController.js` uses `Cart` and `CartItem`
-- `orderController.js` uses `Order` and `OrderItem`
-
-## Development Notes
-
-- If you change the Prisma schema, re-run migrations before testing related routes.
-
-## Author
-
-- GitHub: https://github.com/nguyenthenam12a1ls-cell
-- Email: kiritonguyen1411lh@gmail.com
+---
+**Tác giả:** Nguyễn Thế Nam  
+**Email:**   
+**Link Github:** https://github.com/Kiritox1103
