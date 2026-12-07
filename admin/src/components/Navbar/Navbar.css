@@ -1,129 +1,157 @@
-.navbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 4%; 
-    position: relative; 
-    border-bottom: 1px solid #e2e2e2; 
-    background-color: #ffffff;
+.tm-admin-navbar {
+  height: 64px;
+  padding: 0 24px;
+  background: var(--tm-surface-card);
+  border-bottom: 1px solid var(--tm-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 960;
 }
 
-.navbar-logo {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-}
-.navbar-logo p {
-    font-size: 22px;
-    font-weight: 600;
-    color: var(--text-color-primary, #262626);
-}
-.navbar-logo span {
-    font-weight: 500;
-    color: var(--primary-color, tomato);
+.tm-admin-navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.navbar .profile {
-    width: 40px;
-    height: 40px; 
-    border-radius: 50%; 
-    cursor: pointer;
-    object-fit: cover;
-    border: 2px solid #e2e2e2; 
+.tm-navbar-menu-btn {
+  display: none;
+  background: transparent;
+  border: 1px solid var(--tm-border);
+  border-radius: var(--tm-radius-md);
+  padding: 6px;
+  cursor: pointer;
+  color: var(--tm-text);
 }
 
-/* THIẾT KẾ POPUP PROFILE */
-.navbar-profile-popup {
-    position: absolute;
-    top: calc(100% + 10px); 
-    right: 4%;
-    z-index: 100;
-    
-    width: max(250px, 18vw);
-    background-color: white;
-    border: 1px solid #e0e0e0;
-    border-radius: 10px; 
-    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.12);
-    
-    display: flex;
-    flex-direction: column;
-    overflow: hidden; 
-    animation: slideDown 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+.tm-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
 }
 
-.popup-user-info {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 15px 20px; 
-    border-bottom: 1px solid #eee;
+.tm-admin-brand-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--tm-primary);
+  color: #fff;
+  font-weight: 800;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.popup-user-info img {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    object-fit: cover;
+.tm-admin-brand-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--tm-text);
+  line-height: 1.1;
 }
 
-.popup-user-info div {
-    display: flex;
-    flex-direction: column;
+.tm-admin-brand-title span {
+  color: var(--tm-primary);
 }
 
-.popup-user-info h4 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
+.tm-admin-brand-sub {
+  font-size: 11px;
+  color: var(--tm-text-muted);
 }
 
-.popup-user-info p {
-    margin: 0;
-    font-size: 13px;
-    color: #6d6d6d;
+.tm-admin-navbar-right {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-/* SỬA LỖI CÂN BẰNG ICON */
-.popup-logout-btn {
-    width: 100%;
-    margin: 0;
-    padding: 15px 20px;
-    border: none;
-    background-color: transparent; 
-    color: #505050; /* Đổi màu chữ */
-    font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.3s ease, color 0.3s ease;
-    
-    /* Căn giữa icon và chữ */
-    display: flex;
-    align-items: center; 
-    gap: 10px;
-}
-.popup-logout-btn img {
-    width: 18px;
-    height: 18px; /* Đảm bảo cân bằng */
-    object-fit: contain;
-    opacity: 0.8;
+.tm-profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--tm-surface-low);
+  border: 1px solid var(--tm-border-subtle);
+  border-radius: var(--tm-radius-pill);
+  padding: 4px 12px 4px 4px;
+  cursor: pointer;
+  color: var(--tm-text);
+  font-family: var(--tm-font-sans);
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.popup-logout-btn:hover {
-    background-color: #fff0ed;
-    color: tomato;
-}
-.popup-logout-btn:hover img {
-    opacity: 1;
+.tm-profile-trigger img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+.tm-profile-popup {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: 240px;
+  padding: 14px;
+  z-index: 980;
+  box-shadow: var(--tm-shadow-lg);
+}
+
+.tm-popup-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tm-border-subtle);
+  margin-bottom: 10px;
+}
+
+.tm-popup-user img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.tm-popup-user h4 {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tm-text);
+}
+
+.tm-popup-user p {
+  font-size: 12px;
+  color: var(--tm-text-muted);
+  word-break: break-all;
+}
+
+.tm-popup-logout {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--tm-radius-md);
+  border: 1px solid var(--tm-error-border);
+  background: var(--tm-error-bg);
+  color: var(--tm-error-text);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .tm-navbar-menu-btn {
+    display: inline-flex;
+  }
+  .tm-admin-brand-sub,
+  .tm-profile-name {
+    display: none;
+  }
 }

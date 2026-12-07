@@ -1,151 +1,296 @@
-import React, { useState, useEffect, useContext } from 'react';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import { StoreContext } from '../../context/StoreContext';
-import './Vouchers.css';
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
+import { adminApi } from "../../api/adminApi";
+import { Badge, Button, ConfirmDialog, DataTable } from "../../components/ui";
+
+const EMPTY_VOUCHER = {
+    id: null,
+    code: "",
+    discount: "",
+    discountType: "percent",
+    minOrder: "0",
+    maxUses: "100",
+    expiresAt: "",
+};
+
+const toDateTimeLocal = (val) => {
+    if (!val) return "";
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return "";
+    const offset = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+};
 
 const Vouchers = () => {
-    const { url, token } = useContext(StoreContext);
     const [vouchers, setVouchers] = useState([]);
-    
-    // Form state
-    const [formData, setFormData] = useState({
-        code: '',
-        discount: '',
-        discountType: 'percent',
-        minOrder: '',
-        maxUses: '',
-        expiresAt: ''
-    });
+    const [loading, setLoading] = useState(true);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [formData, setFormData] = useState(EMPTY_VOUCHER);
 
-    const fetchVouchers = async () => {
+    const fetchVouchers = useCallback(async () => {
+        setLoading(true);
         try {
-            const response = await axios.get(`${url}/api/voucher/list`);
+            const response = await adminApi.listVouchers();
             if (response.data.success) {
-                setVouchers(response.data.data);
+                setVouchers(response.data.data || []);
             }
-        } catch (error) {
+        } catch {
             toast.error("Không thể tải danh sách Voucher");
+        } finally {
+            setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
-        if (token) {
-            fetchVouchers();
-        }
-    }, [token, url]);
+        fetchVouchers();
+    }, [fetchVouchers]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setSaving(true);
         try {
-            const response = await axios.post(`${url}/api/voucher/add`, formData, { headers: { token } });
+            const response = formData.id
+                ? await adminApi.updateVoucher(formData.id, formData)
+                : await adminApi.addVoucher(formData);
             if (response.data.success) {
-                toast.success("Thêm Voucher thành công!");
-                setFormData({
-                    code: '',
-                    discount: '',
-                    discountType: 'percent',
-                    minOrder: '',
-                    maxUses: '',
-                    expiresAt: ''
-                });
-                fetchVouchers(); // Refresh list
+                toast.success(formData.id ? "Cập nhật Voucher thành công!" : "Thêm Voucher thành công!");
+                setFormData(EMPTY_VOUCHER);
+                fetchVouchers();
             }
         } catch (error) {
-            toast.error(error.response?.data?.message || "Lỗi khi thêm Voucher");
+            toast.error(error.response?.data?.message || "Lỗi khi lưu Voucher");
+        } finally {
+            setSaving(false);
         }
     };
 
-    const formatDate = (dateString) => {
-        const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' };
-        return new Date(dateString).toLocaleDateString('vi-VN', options);
+    const handleToggle = async (voucher) => {
+        try {
+            const res = await adminApi.toggleVoucher(voucher.id);
+            if (res.data.success) {
+                toast.success(
+                    res.data.data.isActive ? "Đã kích hoạt voucher" : "Đã tạm khóa voucher"
+                );
+                fetchVouchers();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Không thể đổi trạng thái");
+        }
     };
 
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
+        setSaving(true);
+        try {
+            const res = await adminApi.deleteVoucher(deleteTarget.id);
+            if (res.data.success) {
+                toast.success("Đã xóa voucher");
+                setDeleteTarget(null);
+                fetchVouchers();
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Xóa voucher thất bại");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const columns = [
+        {
+            key: "code",
+            label: "Mã Voucher",
+            render: (row) => <strong style={{ color: "var(--tm-primary)" }}>{row.code}</strong>,
+        },
+        {
+            key: "discount",
+            label: "Mức giảm",
+            render: (row) => (
+                <Badge variant="primary">
+                    {row.discountType === "percent" ? `${row.discount}%` : `$${row.discount}`}
+                </Badge>
+            ),
+        },
+        {
+            key: "minOrder",
+            label: "Đơn tối thiểu",
+            render: (row) => `$${row.minOrder}`,
+        },
+        {
+            key: "usage",
+            label: "Đã dùng",
+            render: (row) => `${row.usedCount} / ${row.maxUses}`,
+        },
+        {
+            key: "expiresAt",
+            label: "Hết hạn",
+            render: (row) => new Date(row.expiresAt).toLocaleString("vi-VN"),
+        },
+        {
+            key: "isActive",
+            label: "Trạng thái",
+            render: (row) => {
+                const isExpired = new Date(row.expiresAt) < new Date();
+                if (isExpired) return <Badge variant="warning">Hết hạn</Badge>;
+                return (
+                    <Badge variant={row.isActive ? "success" : "error"}>
+                        {row.isActive ? "Hoạt động" : "Đã khóa"}
+                    </Badge>
+                );
+            },
+        },
+        {
+            key: "actions",
+            label: "Thao tác",
+            align: "right",
+            render: (row) => (
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                    <Button size="sm" variant="outline" onClick={() => handleToggle(row)}>
+                        {row.isActive ? "Khóa" : "Mở"}
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                            setFormData({
+                                id: row.id,
+                                code: row.code || "",
+                                discount: String(row.discount ?? ""),
+                                discountType: row.discountType || "percent",
+                                minOrder: String(row.minOrder ?? 0),
+                                maxUses: String(row.maxUses ?? 100),
+                                expiresAt: toDateTimeLocal(row.expiresAt),
+                            })
+                        }
+                    >
+                        Sửa
+                    </Button>
+                    <Button size="sm" variant="danger" onClick={() => setDeleteTarget(row)}>
+                        Xóa
+                    </Button>
+                </div>
+            ),
+        },
+    ];
+
     return (
-        <div className="vouchers-container">
-            <h2 className="vouchers-title">Quản lý Voucher</h2>
+        <div className="tm-page">
+            <div className="tm-page-header">
+                <div>
+                    <h1 className="tm-page-title">Quản lý Mã giảm giá (Vouchers)</h1>
+                    <p className="tm-page-subtitle">Tạo, chỉnh sửa, bật/tắt và theo dõi lượt sử dụng voucher toàn sàn</p>
+                </div>
+            </div>
 
-            {/* Form Thêm Voucher */}
-            <div className="voucher-form">
-                <h3>Thêm Mã Giảm Giá Mới</h3>
-                <form onSubmit={handleSubmit}>
-                    <div className="form-grid">
-                        <div className="form-group">
-                            <label>Mã Voucher (VD: TET2024)</label>
-                            <input type="text" name="code" value={formData.code} onChange={handleChange} required />
-                        </div>
-                        <div className="form-group">
-                            <label>Loại Giảm Giá</label>
-                            <select name="discountType" value={formData.discountType} onChange={handleChange}>
-                                <option value="percent">Phần Trăm (%)</option>
-                                <option value="fixed">Tiền Mặt ($)</option>
-                            </select>
-                        </div>
-                        <div className="form-group">
-                            <label>Mức Giảm Giá</label>
-                            <input type="number" name="discount" value={formData.discount} onChange={handleChange} required />
-                        </div>
-                        <div className="form-group">
-                            <label>Đơn Tối Thiểu ($)</label>
-                            <input type="number" name="minOrder" value={formData.minOrder} onChange={handleChange} required />
-                        </div>
-                        <div className="form-group">
-                            <label>Số Lượt Dùng (Tối đa)</label>
-                            <input type="number" name="maxUses" value={formData.maxUses} onChange={handleChange} required />
-                        </div>
-                        <div className="form-group">
-                            <label>Ngày Hết Hạn</label>
-                            <input type="datetime-local" name="expiresAt" value={formData.expiresAt} onChange={handleChange} required />
-                        </div>
+            <form className="tm-card" style={{ padding: 20 }} onSubmit={handleSubmit}>
+                <h3 style={{ fontWeight: 700, fontSize: 15, marginBottom: 14 }}>
+                    {formData.id ? `Chỉnh sửa Voucher #${formData.code}` : "Thêm Mã Giảm Giá Mới"}
+                </h3>
+                <div className="tm-form-grid">
+                    <div className="tm-field">
+                        <label>Mã Voucher *</label>
+                        <input
+                            className="tm-input"
+                            type="text"
+                            name="code"
+                            placeholder="VD: TOMATO20"
+                            value={formData.code}
+                            onChange={handleChange}
+                            required
+                        />
                     </div>
-                    <button type="submit" className="add-voucher-btn">Thêm Voucher</button>
-                </form>
-            </div>
+                    <div className="tm-field">
+                        <label>Loại giảm giá</label>
+                        <select
+                            className="tm-select"
+                            name="discountType"
+                            value={formData.discountType}
+                            onChange={handleChange}
+                        >
+                            <option value="percent">Phần trăm (%)</option>
+                            <option value="fixed">Số tiền cố định ($)</option>
+                        </select>
+                    </div>
+                    <div className="tm-field">
+                        <label>Mức giảm *</label>
+                        <input
+                            className="tm-input"
+                            type="number"
+                            name="discount"
+                            step="0.01"
+                            value={formData.discount}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+                    <div className="tm-field">
+                        <label>Đơn tối thiểu ($)</label>
+                        <input
+                            className="tm-input"
+                            type="number"
+                            name="minOrder"
+                            value={formData.minOrder}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+                    <div className="tm-field">
+                        <label>Số lượt dùng tối đa</label>
+                        <input
+                            className="tm-input"
+                            type="number"
+                            name="maxUses"
+                            value={formData.maxUses}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+                    <div className="tm-field">
+                        <label>Ngày hết hạn *</label>
+                        <input
+                            className="tm-input"
+                            type="datetime-local"
+                            name="expiresAt"
+                            value={formData.expiresAt}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+                </div>
+                <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+                    <Button type="submit" disabled={saving}>
+                        {saving ? "Đang lưu..." : formData.id ? "Cập nhật Voucher" : "Thêm Voucher"}
+                    </Button>
+                    {formData.id && (
+                        <Button type="button" variant="outline" onClick={() => setFormData(EMPTY_VOUCHER)}>
+                            Hủy sửa
+                        </Button>
+                    )}
+                </div>
+            </form>
 
-            {/* Danh Sách Voucher */}
-            <div className="vouchers-list">
-                <h3>Danh Sách Voucher Hiện Có</h3>
-                <table className="vouchers-table">
-                    <thead>
-                        <tr>
-                            <th>Mã</th>
-                            <th>Mức Giảm</th>
-                            <th>Đơn Tối Thiểu</th>
-                            <th>Đã Dùng</th>
-                            <th>Hết Hạn</th>
-                            <th>Trạng Thái</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {vouchers.map((voucher) => (
-                            <tr key={voucher.id}>
-                                <td><strong>{voucher.code}</strong></td>
-                                <td>
-                                    {voucher.discountType === 'percent' 
-                                        ? `${voucher.discount}%` 
-                                        : `$${voucher.discount}`}
-                                </td>
-                                <td>${voucher.minOrder}</td>
-                                <td>{voucher.usedCount} / {voucher.maxUses}</td>
-                                <td>{formatDate(voucher.expiresAt)}</td>
-                                <td className={voucher.isActive ? 'status-active' : 'status-inactive'}>
-                                    {voucher.isActive ? 'Hoạt động' : 'Đã khóa'}
-                                </td>
-                            </tr>
-                        ))}
-                        {vouchers.length === 0 && (
-                            <tr>
-                                <td colSpan="6" style={{textAlign: 'center', padding: '20px'}}>Chưa có voucher nào</td>
-                            </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
+            <DataTable
+                columns={columns}
+                data={vouchers}
+                loading={loading}
+                emptyTitle="Chưa có voucher nào"
+            />
+
+            <ConfirmDialog
+                open={Boolean(deleteTarget)}
+                title="Xác nhận xóa voucher"
+                description={`Xóa mã giảm giá "${deleteTarget?.code}"?`}
+                confirmText="Xóa"
+                variant="danger"
+                loading={saving}
+                onConfirm={confirmDelete}
+                onCancel={() => !saving && setDeleteTarget(null)}
+            />
         </div>
     );
 };
