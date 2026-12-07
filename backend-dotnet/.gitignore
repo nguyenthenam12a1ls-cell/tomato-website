@@ -1,0 +1,7 @@
+bin/
+obj/
+logs/
+uploads-test/
+*.user
+*.suo
+.vs/
