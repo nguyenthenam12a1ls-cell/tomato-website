@@ -1,7 +1,8 @@
-import { createContext, useState, useEffect, useContext } from "react";
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+import { createContext, useState, useEffect, useContext, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { API_URL } from "../api/axiosClient";
+import { userApi } from "../api/userApi";
 
 export const AuthContext = createContext(null);
 
@@ -11,33 +12,28 @@ export const useAuth = () => {
 
 const AuthContextProvider = (props) => {
     const [token, setToken] = useState(localStorage.getItem("token") || "");
-    const url = import.meta.env.VITE_API_URL || "http://localhost:4000";
+    const url = API_URL;
     const navigate = useNavigate();
 
     const { data: user, isLoading, isError, error } = useQuery({
-        queryKey: ['userProfile', token],
+        queryKey: ["userProfile", token],
         queryFn: async () => {
             if (!token) return null;
-
-            const response = await axios.get(url + "/api/user/profile", {
-                headers: { token },
-            });
-
+            const response = await userApi.getProfile(token);
             if (!response.data.success) {
                 throw new Error(response.data.message || "Failed to load profile");
             }
-
             return response.data.data;
         },
         enabled: !!token,
         retry: 1,
     });
 
-    const logout = () => {
+    const logout = useCallback(() => {
         localStorage.removeItem("token");
         setToken("");
         navigate("/");
-    };
+    }, [navigate]);
 
     useEffect(() => {
         if (token) {
@@ -48,38 +44,13 @@ const AuthContextProvider = (props) => {
     }, [token]);
 
     useEffect(() => {
-        const requestInterceptor = axios.interceptors.request.use(
-            (config) => {
-                if (token) {
-                    config.headers.token = token;
-                }
-                return config;
-            },
-            (requestError) => Promise.reject(requestError)
-        );
-
-        const responseInterceptor = axios.interceptors.response.use(
-            (response) => response,
-            (responseError) => {
-                if (
-                    responseError.response &&
-                    (
-                        responseError.response.status === 401 ||
-                        responseError.response.data.message === "Error in Auth Middleware (Token invalid or expired)"
-                    )
-                ) {
-                    console.log("Token het han hoac khong hop le, dang tu dong dang xuat.");
-                    logout();
-                }
-                return Promise.reject(responseError);
-            }
-        );
-
-        return () => {
-            axios.interceptors.request.eject(requestInterceptor);
-            axios.interceptors.response.eject(responseInterceptor);
+        const handleUnauthorized = () => {
+            console.log("Token hết hạn hoặc không hợp lệ, đang tự động đăng xuất.");
+            logout();
         };
-    }, [token, navigate]);
+        window.addEventListener("auth:unauthorized", handleUnauthorized);
+        return () => window.removeEventListener("auth:unauthorized", handleUnauthorized);
+    }, [logout]);
 
     const contextValue = {
         token,

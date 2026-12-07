@@ -1,24 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { assets } from '../../assets/assets';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../Context/AuthContext';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
+import { userApi } from '../../api/userApi';
 import { toast } from 'react-toastify';
-import { useNavigate } from 'react-router-dom';
 import ProfileSidebar from '../../components/ProfileSidebar/ProfileSidebar';
 
 const Profile = () => {
     const { user, token, url, isUserLoading, isUserError, userError } = useAuth();
     const queryClient = useQueryClient();
-    const navigate = useNavigate();
 
     const [formData, setFormData] = useState({
         name: '',
         email: '',
         phone: '',
+        street: '',
+        ward: '',
+        province: '',
+        country: '',
         dob: '1995-05-15',
         bio: '',
-        gender: 'male' // Added based on design
+        gender: 'male'
     });
     const [avatarFile, setAvatarFile] = useState(null);
     const [avatarPreview, setAvatarPreview] = useState(null);
@@ -26,24 +27,28 @@ const Profile = () => {
 
     const fileInputRef = useRef(null);
 
-    const resetForm = () => {
+    const resetForm = useCallback(() => {
         if (!user) return;
 
         setFormData({
             name: user.name || '',
             email: user.email || '',
             phone: user.phone || '',
+            street: user.street || '',
+            ward: user.ward || '',
+            province: user.province || '',
+            country: user.country || '',
             dob: user.dob || '1995-05-15',
             bio: user.bio || '',
             gender: user.gender || 'male'
         });
         setAvatarFile(null);
         setAvatarPreview(null);
-    };
+    }, [user]);
 
     useEffect(() => {
         resetForm();
-    }, [user]);
+    }, [resetForm]);
 
     useEffect(() => {
         setAvatarLoadError(false);
@@ -64,12 +69,7 @@ const Profile = () => {
 
     const updateProfileMutation = useMutation({
         mutationFn: async (formDataToSubmit) => {
-            const response = await axios.put(`${url}/api/user/update`, formDataToSubmit, {
-                headers: {
-                    token,
-                    'Content-Type': 'multipart/form-data'
-                }
-            });
+            const response = await userApi.updateProfile(formDataToSubmit);
             return response.data;
         },
         onSuccess: (data) => {
@@ -226,6 +226,26 @@ const Profile = () => {
                                 </div>
                             </div>
                             
+                            <div className="space-y-stack-xs">
+                                <label className="font-label-md text-on-surface-variant font-bold">Số nhà, tên đường</label>
+                                <input className="w-full h-12 px-4 rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none text-on-surface transition-colors" type="text" name="street" value={formData.street} onChange={handleChange} placeholder="VD: 24 Lê Thánh Tôn" />
+                            </div>
+
+                            <div className="space-y-stack-xs">
+                                <label className="font-label-md text-on-surface-variant font-bold">Phường / Xã</label>
+                                <input className="w-full h-12 px-4 rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none text-on-surface transition-colors" type="text" name="ward" value={formData.ward} onChange={handleChange} placeholder="VD: Bến Nghé" />
+                            </div>
+
+                            <div className="space-y-stack-xs">
+                                <label className="font-label-md text-on-surface-variant font-bold">Tỉnh / Thành phố</label>
+                                <input className="w-full h-12 px-4 rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none text-on-surface transition-colors" type="text" name="province" value={formData.province} onChange={handleChange} placeholder="VD: TP. Hồ Chí Minh" />
+                            </div>
+
+                            <div className="space-y-stack-xs">
+                                <label className="font-label-md text-on-surface-variant font-bold">Quốc gia</label>
+                                <input className="w-full h-12 px-4 rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none text-on-surface transition-colors" type="text" name="country" value={formData.country} onChange={handleChange} placeholder="Việt Nam" />
+                            </div>
+
                             <div className="space-y-stack-xs md:col-span-2">
                                 <label className="font-label-md text-on-surface-variant font-bold">Tiểu sử (Bio)</label>
                                 <textarea name="bio" value={formData.bio} onChange={handleChange} className="w-full px-4 py-3 rounded-lg border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none text-on-surface transition-colors resize-none" placeholder="Chia sẻ một chút về sở thích ẩm thực của bạn..." rows="3"></textarea>
@@ -246,19 +266,22 @@ const Profile = () => {
                                         </svg>
                                         <span className="font-label-md font-bold">Google</span>
                                     </div>
-                                    <div className="flex items-center text-[#34A853] font-bold text-label-sm">
-                                        Đã liên kết
-                                        <span className="material-symbols-outlined ml-1 text-[18px]">check_circle</span>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => { window.location.href = `${url}/api/user/auth/google`; }}
+                                        className="text-primary font-bold text-label-sm hover:underline"
+                                    >
+                                        Đăng nhập / Liên kết
+                                    </button>
                                 </div>
-                                <div className="flex items-center justify-between p-4 bg-surface-container-lowest rounded-lg border border-surface-variant">
+                                <div className="flex items-center justify-between p-4 bg-surface-container-lowest rounded-lg border border-surface-variant opacity-70">
                                     <div className="flex items-center">
                                         <svg className="w-6 h-6 mr-3 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
                                             <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"></path>
                                         </svg>
                                         <span className="font-label-md font-bold">Facebook</span>
                                     </div>
-                                    <button className="text-primary font-bold text-label-sm hover:underline">Liên kết ngay</button>
+                                    <span className="text-on-surface-variant font-bold text-label-sm">Sắp ra mắt</span>
                                 </div>
                             </div>
                         </div>

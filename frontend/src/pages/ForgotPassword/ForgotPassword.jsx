@@ -1,19 +1,17 @@
 import React, { useState } from 'react';
-import { useAuth } from '../../Context/AuthContext';
-import axios from 'axios';
+import { userApi } from '../../api/userApi';
 import { toast } from 'react-toastify';
 import { Link } from 'react-router-dom';
 
 const ForgotPassword = () => {
     const [email, setEmail] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const { url } = useAuth();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsLoading(true);
         try {
-            const response = await axios.post(url + "/api/user/forgot-password", { email });
+            const response = await userApi.forgotPassword(email);
             toast.success(response.data.message);
         } catch {
             toast.error("Đã xảy ra lỗi. Vui lòng thử lại.");

@@ -1,59 +1,69 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { CartContext } from '../../Context/CartContext';
-import axios from 'axios';
+import { foodApi } from '../../api/foodApi';
 
 const FlashSale = () => {
     const { url } = useContext(CartContext);
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     // State chứa danh sách Flash Sale lấy từ API
     const [flashSales, setFlashSales] = useState([]);
     // State cho countdown — tính từ endsAt của flash sale đầu tiên
     const [timeLeft, setTimeLeft] = useState({ h: 0, m: 0, s: 0 });
 
+    const fetchFlashSales = useCallback(async () => {
+        try {
+            const res = await foodApi.getActiveFlashSales();
+            if (res.data.success) {
+                setFlashSales(res.data.data || []);
+            }
+        } catch (error) {
+            console.error("Không thể tải Flash Sale", error);
+        }
+    }, []);
+
     // Gọi API lấy danh sách Flash Sale đang active
     useEffect(() => {
-        const fetchFlashSales = async () => {
-            try {
-                const res = await axios.get(url + '/api/flashsale/list');
-                if (res.data.success) {
-                    setFlashSales(res.data.data);
-                }
-            } catch (error) {
-                console.error("Không thể tải Flash Sale", error);
-            }
-        };
         if (url) fetchFlashSales();
-    }, [url]);
+    }, [url, fetchFlashSales]);
 
-    // Countdown thật từ endsAt của flash sale đầu tiên
+    // Countdown thật từ endsAt — hết 8 tiếng tự động tải đợt Flash Sale ngẫu nhiên mới
     useEffect(() => {
         if (flashSales.length === 0) return;
 
-        // Lấy endsAt của flash sale đầu tiên làm mốc đếm ngược
         const targetTime = new Date(flashSales[0].endsAt).getTime();
 
-        const timer = setInterval(() => {
+        const updateTimer = () => {
             const now = new Date().getTime();
-            const diff = targetTime - now; // Số milliseconds còn lại
+            const diff = targetTime - now;
 
             if (diff <= 0) {
-                // Flash Sale đã kết thúc
-                clearInterval(timer);
                 setTimeLeft({ h: 0, m: 0, s: 0 });
-                return;
+                return false;
             }
 
-            // Chuyển đổi milliseconds → giờ, phút, giây
             const h = Math.floor(diff / (1000 * 60 * 60));
             const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
             const s = Math.floor((diff % (1000 * 60)) / 1000);
             setTimeLeft({ h, m, s });
+            return true;
+        };
+
+        updateTimer();
+        const timer = setInterval(() => {
+            const stillRunning = updateTimer();
+            if (!stillRunning) {
+                clearInterval(timer);
+                fetchFlashSales();
+                queryClient.invalidateQueries({ queryKey: ['foodList'] });
+            }
         }, 1000);
 
-        return () => clearInterval(timer); // Dọn dẹp khi component unmount
-    }, [flashSales]); // Chạy lại khi flashSales thay đổi
+        return () => clearInterval(timer);
+    }, [flashSales, fetchFlashSales, queryClient]);
 
     const format = (num) => num.toString().padStart(2, '0');
 

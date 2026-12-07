@@ -24,7 +24,7 @@ export const faqData = [
     },
     {
         question: "Tomato chấp nhận thanh toán nào?",
-        answer: "Chúng tôi chấp nhận thanh toán quốc tế qua Stripe (Visa/Mastercard) và thanh toán nội địa (ATM/Quét QR) qua cổng VNPay."
+        answer: "Chúng tôi chấp nhận thanh toán quốc tế qua Stripe (Visa/Mastercard), thanh toán nội địa qua VNPay và tiền mặt khi nhận hàng (COD)."
     },
 
     // --- Tài khoản ---
@@ -42,6 +42,6 @@ export const faqData = [
     },
     {
         question: "Làm thế nào để hủy đơn hàng?",
-        answer: "Hiện tại, để hủy đơn hàng, bạn vui lòng liên hệ hotline [1900 XXXX] ngay lập tức. Chúng tôi đang phát triển tính năng hủy tự động."
+        answer: "Bạn có thể vào mục 'Đơn hàng của tôi' (My Orders) và bấm nút 'Hủy đơn' khi đơn hàng đang ở trạng thái Đang xử lý."
     }
 ];

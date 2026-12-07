@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { useAuth } from '../../Context/AuthContext';
-import axios from 'axios';
+import { userApi } from '../../api/userApi';
 import { toast } from 'react-toastify';
 import { useParams, useNavigate } from 'react-router-dom';
 
@@ -8,7 +7,6 @@ const ResetPassword = () => {
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const { url } = useAuth();
     const { token } = useParams(); // Lấy token từ URL
     const navigate = useNavigate();
 
@@ -25,7 +23,7 @@ const ResetPassword = () => {
 
         setIsLoading(true);
         try {
-            const response = await axios.post(url + `/api/user/reset-password/${token}`, { password });
+            const response = await userApi.resetPassword(token, password);
             if (response.data.success) {
                 toast.success(response.data.message);
                 navigate('/'); // Chuyển về trang chủ

@@ -1,38 +1,38 @@
-import React from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useContext } from 'react';
-import { AuthContext } from '../../Context/AuthContext';
+import React, { useContext, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { CartContext } from "../../Context/CartContext";
-import { useEffect } from 'react'
-import axios from 'axios';
+import { orderApi } from '../../api/orderApi';
 
 const Verify = () => {
     const [searchParams] = useSearchParams();
-    const success = searchParams.get("success")
-    const orderId = searchParams.get("orderId")
+    const success = searchParams.get("success");
+    const orderId = searchParams.get("orderId");
+    const sessionId = searchParams.get("session_id");
 
-    const { url } = useContext(AuthContext);
     const { setCartItems } = useContext(CartContext);
     const navigate = useNavigate();
 
-    const verifyPayment = async () => {
-        try {
-            const response = await axios.post(url + "/api/order/verify", { success, orderId });
-            if (response.data.success) {
-                setCartItems({});
-                navigate('/myorders');
-            } else {
-                navigate("/");
-            }
-        } catch (error) {
-            console.error("Verification error:", error);
-            navigate("/");
-        }
-    }
-
     useEffect(() => {
+        const verifyPayment = async () => {
+            try {
+                const response = await orderApi.verifyOrder({ success, orderId, sessionId });
+                if (response.data.success) {
+                    setCartItems({});
+                    toast.success("Thanh toán đơn hàng thành công!");
+                    navigate('/myorders');
+                } else {
+                    toast.error("Thanh toán thất bại hoặc đơn hàng đã bị hủy.");
+                    navigate("/cart");
+                }
+            } catch (error) {
+                toast.error(error.response?.data?.message || "Không thể xác minh giao dịch thanh toán.");
+                navigate("/myorders");
+            }
+        };
+
         verifyPayment();
-    }, [])
+    }, [success, orderId, sessionId, setCartItems, navigate]);
 
     return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-background">
@@ -43,7 +43,7 @@ const Verify = () => {
             <h2 className="mt-8 font-headline-md text-[20px] font-bold text-on-surface">Đang xử lý thanh toán...</h2>
             <p className="text-on-surface-variant font-body-md mt-2">Vui lòng không đóng cửa sổ này.</p>
         </div>
-    )
-}
+    );
+};
 
 export default Verify;

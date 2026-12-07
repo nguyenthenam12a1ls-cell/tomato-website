@@ -1,21 +1,28 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { CartContext } from '../../Context/CartContext.jsx';
 import { useAuth } from '../../Context/AuthContext.jsx';
-import axios from 'axios';
+import { orderApi } from '../../api/orderApi.js';
+import { foodApi } from '../../api/foodApi.js';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 const PlaceOrder = () => {
-  const { totalAmount, food_list, cartItems, setCartItems } = useContext(CartContext);
-  const { token, url, user } = useAuth();
+  const { totalAmount, food_list, cartItems, setCartItems, getEffectivePrice } = useContext(CartContext);
+  const { token, user } = useAuth();
   const navigate = useNavigate();
 
   const location = useLocation();
   const {
     discountAmountState = 0,
     discountPercent = 0,
-    voucherCode = ""
+    voucherCode = "",
+    cartNote = "",
   } = location.state || {};
+  const idempotencyKeyRef = useRef(
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
   // Combine original fields into the new design's single inputs where possible
   const [data, setData] = useState({
     fullName: "", phone: "", city: "Ho Chi Minh City", district: "District 1",
@@ -24,6 +31,15 @@ const PlaceOrder = () => {
 
   const [paymentMethod, setPaymentMethod] = useState("stripe");
   const [showNewAddress, setShowNewAddress] = useState(true); // Default show for new users
+  const [runtimeConfig, setRuntimeConfig] = useState({ deliveryFeeUSD: 2, vatRate: 0.08 });
+
+  useEffect(() => {
+    foodApi.getPublicSettings()
+      .then((res) => {
+        if (res.data.success && res.data.data) setRuntimeConfig(res.data.data);
+      })
+      .catch(() => {});
+  }, []);
 
   const onChangeHandler = (event) => {
     const name = event.target.name;
@@ -36,17 +52,19 @@ const PlaceOrder = () => {
     ? (subtotal * discountPercent) / 100
     : discountAmountState;
 
-  const deliveryFee = subtotal === 0 ? 0 : 2; // For UI matching, maybe $2
-  const vat = subtotal * 0.08;
+  const deliveryFee = subtotal === 0 ? 0 : Number(runtimeConfig.deliveryFeeUSD ?? 2);
+  const vatRate = Number(runtimeConfig.vatRate ?? 0.08);
+  const vat = subtotal * vatRate;
   const totalAfterDiscount = subtotal - discountAmount + deliveryFee + vat;
 
   const placeOrder = async (event) => {
     event.preventDefault();
     let orderItems = [];
-    food_list.map((item) => {
+    food_list.forEach((item) => {
       if (cartItems[item.id] > 0) {
         orderItems.push({
           ...item,
+          price: getEffectivePrice ? getEffectivePrice(item) : item.price,
           quantity: cartItems[item.id]
         });
       }
@@ -68,11 +86,14 @@ const PlaceOrder = () => {
       items: orderItems,
       amount: totalAfterDiscount,
       discount: discountPercent,
+      voucherCode: voucherCode || undefined,
+      note: data.notes || cartNote || undefined,
+      idempotencyKey: idempotencyKeyRef.current,
       paymentMethod: paymentMethod
     };
 
     try {
-      let response = await axios.post(url + "/api/order/place", orderData, { headers: { token } });
+      let response = await orderApi.placeOrder(orderData);
       if (response.data.success) {
         if (paymentMethod === 'stripe' || paymentMethod === "vnpay") {
           const session_url = response.data.data ? response.data.data.session_url : response.data.session_url;
@@ -236,25 +257,13 @@ const PlaceOrder = () => {
 
               </div>
 
-              {/* Card Entry Form (Conditional) */}
+              {/* Stripe Redirect Notice */}
               {paymentMethod === "stripe" && (
-                <div className="bg-surface-container-low p-stack-lg rounded-2xl border border-outline-variant space-y-4 animate-in fade-in slide-in-from-top-4">
-                  <div className="space-y-1">
-                    <label className="text-label-sm font-bold text-on-surface-variant">Số thẻ</label>
-                    <div className="relative">
-                      <input className="w-full rounded-xl border-outline p-3 pl-12 focus:border-primary focus:ring-primary bg-surface-container-lowest" placeholder="0000 0000 0000 0000" type="text" />
-                      <span className="material-symbols-outlined absolute left-3 top-3 text-on-surface-variant">credit_card</span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <label className="text-label-sm font-bold text-on-surface-variant">Ngày hết hạn</label>
-                      <input className="w-full rounded-xl border-outline p-3 focus:border-primary focus:ring-primary bg-surface-container-lowest" placeholder="MM/YY" type="text" />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-label-sm font-bold text-on-surface-variant">CVV</label>
-                      <input className="w-full rounded-xl border-outline p-3 focus:border-primary focus:ring-primary bg-surface-container-lowest" placeholder="***" type="password" />
-                    </div>
+                <div className="bg-surface-container-low p-stack-lg rounded-2xl border border-outline-variant flex items-start gap-3 animate-in fade-in slide-in-from-top-4">
+                  <span className="material-symbols-outlined text-primary mt-0.5">shield</span>
+                  <div className="text-body-md text-on-surface-variant">
+                    <p className="font-bold text-on-surface">Thanh toán an toàn qua Stripe Checkout</p>
+                    <p className="text-sm mt-1">Sau khi bấm <strong>Xác nhận Đặt hàng</strong>, bạn sẽ được chuyển hướng sang cổng thanh toán bảo mật của Stripe để nhập thông tin thẻ.</p>
                   </div>
                 </div>
               )}
@@ -278,14 +287,14 @@ const PlaceOrder = () => {
                 <span>Phí giao hàng</span>
                 <span>${deliveryFee.toFixed(2)}</span>
               </div>
-              {discountPercent > 0 && (
+              {(discountPercent > 0 || discountAmount > 0) && (
                 <div className="flex justify-between text-body-md text-green-600 font-semibold">
-                  <span>Giảm giá ({discountPercent}%)</span>
+                  <span>Giảm giá {discountPercent > 0 ? `(${discountPercent}%)` : ''}</span>
                   <span>-${discountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-body-md text-on-surface-variant">
-                <span>VAT (8%)</span>
+                <span>VAT ({Math.round(vatRate * 100)}%)</span>
                 <span>${vat.toFixed(2)}</span>
               </div>
 
@@ -321,7 +330,7 @@ const PlaceOrder = () => {
             <div className="h-6 w-px bg-outline-variant"></div>
             <div className="flex flex-col items-center gap-1">
               <span className="material-symbols-outlined text-primary text-[20px]">currency_exchange</span>
-              <span class="text-[10px] font-bold uppercase text-on-surface-variant">Hoàn tiền</span>
+              <span className="text-[10px] font-bold uppercase text-on-surface-variant">Hoàn tiền</span>
             </div>
           </div>
         </aside>

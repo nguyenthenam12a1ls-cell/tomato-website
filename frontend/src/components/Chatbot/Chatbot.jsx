@@ -1,49 +1,78 @@
 import React, { useState, useRef, useEffect } from 'react';
 import './Chatbot.css';
 import { assets } from '../../assets/assets';
-import { faqData } from './faqData.js'; // Import "bộ não"
+import { faqData } from './faqData.js';
+import { foodApi } from '../../api/foodApi.js';
 
 const Chatbot = () => {
     const [isOpen, setIsOpen] = useState(false);
+    const [quickFaqs, setQuickFaqs] = useState(faqData.slice(0, 5));
     const [messages, setMessages] = useState([
-        { from: 'bot', text: 'Chào bạn! Tôi có thể giúp gì cho bạn?' }
+        { from: 'bot', text: 'Chào bạn! Tôi là trợ lý Tomato. Hãy nhập câu hỏi hoặc chọn chủ đề bên dưới nhé.' }
     ]);
+    const [inputText, setInputText] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const messagesEndRef = useRef(null); // Ref để tự động cuộn
+    const messagesEndRef = useRef(null);
 
-    // Tự động cuộn xuống tin nhắn mới nhất
+    useEffect(() => {
+        foodApi
+            .getCmsFaqs()
+            .then((res) => {
+                if (res.data.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+                    setQuickFaqs(res.data.data.slice(0, 5));
+                }
+            })
+            .catch(() => {});
+    }, []);
+
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, [messages]);
 
     const toggleChat = () => setIsOpen(!isOpen);
 
-    // HÀM XỬ LÝ KHI BẤM NÚT
-    const handleOptionClick = (question) => {
-        setMessages(prev => [...prev, { from: 'user', text: question }]);
+    const sendQuestion = async (questionText) => {
+        const trimmed = String(questionText || '').trim();
+        if (!trimmed || isLoading) return;
+
+        setMessages((prev) => [...prev, { from: 'user', text: trimmed }]);
+        setInputText('');
         setIsLoading(true);
 
-        const response = faqData.find(item => item.question === question);
-        const answer = response ? response.answer : "Xin lỗi, tôi chưa hiểu câu hỏi này.";
-
-        // Giả vờ "đang gõ"
-        setTimeout(() => {
+        try {
+            const res = await foodApi.askChatbot(trimmed);
+            const reply = res.data?.data?.reply;
+            if (reply) {
+                setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
+                return;
+            }
+        } catch {
+            // Fallback gracefully
+        } finally {
             setIsLoading(false);
-            setMessages(prev => [...prev, { from: 'bot', text: answer }]);
-        }, 500);
+        }
+
+        const matchedFaq = quickFaqs.find((item) => item.question === trimmed);
+        const fallbackAnswer = matchedFaq
+            ? matchedFaq.answer
+            : 'Xin lỗi, kết nối đang gián đoạn. Bạn có thể chọn các câu hỏi gợi ý bên dưới để được hỗ trợ ngay.';
+        setMessages((prev) => [...prev, { from: 'bot', text: fallbackAnswer }]);
+    };
+
+    const handleFormSubmit = (e) => {
+        e.preventDefault();
+        sendQuestion(inputText);
     };
 
     return (
         <div className="chatbot-container">
-            {/* Cửa sổ chat */}
             {isOpen && (
                 <div className="chatbot-window">
                     <div className="chatbot-header">
                         <p>Tomato Assistant</p>
                         <img src={assets.cross_icon} alt="Close" onClick={toggleChat} />
                     </div>
-                    
-                    {/* KHUNG CHAT */}
+
                     <div className="chatbot-messages">
                         {messages.map((msg, index) => (
                             <div key={index} className={`message ${msg.from}`}>
@@ -54,26 +83,37 @@ const Chatbot = () => {
                         <div ref={messagesEndRef} />
                     </div>
 
-                    {/* KHU VỰC CÁC NÚT BẤM */}
                     <div className="chatbot-options">
-                        {faqData.map((item, index) => (
-                            <button 
-                                key={index} 
+                        {quickFaqs.map((item, index) => (
+                            <button
+                                key={item.id ?? index}
+                                type="button"
                                 className="chatbot-option-btn"
-                                onClick={() => handleOptionClick(item.question)}
+                                onClick={() => sendQuestion(item.question)}
                                 disabled={isLoading}
                             >
                                 {item.question}
                             </button>
                         ))}
                     </div>
+
+                    <form className="chatbot-input-row" onSubmit={handleFormSubmit}>
+                        <input
+                            type="text"
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            placeholder="Nhập câu hỏi của bạn..."
+                            disabled={isLoading}
+                        />
+                        <button type="submit" disabled={isLoading || !inputText.trim()}>
+                            Gửi
+                        </button>
+                    </form>
                 </div>
             )}
-            
-            {/* Nút bong bóng chat */}
+
             <div className="chatbot-bubble" onClick={toggleChat}>
-                {/* (Bạn cần thêm chat_icon vào assets.js nhé) */}
-                <img src={assets.chat_icon} alt="Chat" /> 
+                <img src={assets.chat_icon} alt="Chat" />
             </div>
         </div>
     );

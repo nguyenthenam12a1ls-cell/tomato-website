@@ -2,9 +2,9 @@ import React, { useContext, useState, useEffect } from 'react';
 import { CartContext } from '../../Context/CartContext';
 import { useAuth } from '../../Context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { foodApi } from '../../api/foodApi';
 
-const PersonalizedRecommendations = () => {
+const PersonalizedRecommendations = ({ onOpenLogin }) => {
     const { addToCart, url: cartUrl } = useContext(CartContext);
     const { token, url } = useAuth();
     const navigate = useNavigate();
@@ -19,9 +19,7 @@ const PersonalizedRecommendations = () => {
 
             setLoading(true);
             try {
-                const res = await axios.get(`${url}/api/recommendations`, {
-                    headers: { token }
-                });
+                const res = await foodApi.getRecommendations();
                 if (res.data.success) {
                     setRecommendations(res.data.data);
                 }
@@ -44,7 +42,7 @@ const PersonalizedRecommendations = () => {
                     <h2 className="text-headline-md font-bold mb-2">Gợi ý cá nhân hóa</h2>
                     <p className="text-on-surface-variant mb-4">Đăng nhập để xem gợi ý món ăn dựa trên lịch sử của bạn</p>
                     <button
-                        onClick={() => navigate('/login')}
+                        onClick={() => onOpenLogin ? onOpenLogin() : navigate('/')}
                         className="bg-primary text-white px-6 py-2 rounded-xl font-bold hover:opacity-90 transition-opacity"
                     >
                         Đăng nhập ngay
@@ -94,7 +92,10 @@ const PersonalizedRecommendations = () => {
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                                 src={(url || cartUrl) + "/images/" + food.image}
                                 alt={food.name}
-                                onError={(e) => e.target.src = '/placeholder.jpg'}
+                                onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = '/header_img.png';
+                                }}
                             />
                         </div>
                         <div className="p-4 flex justify-between items-center bg-surface flex-grow">

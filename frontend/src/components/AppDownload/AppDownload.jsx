@@ -1,6 +1,10 @@
 import React from 'react';
+import { toast } from 'react-toastify';
 
 const AppDownload = () => {
+    const handleAppClick = (platform) => {
+        toast.info(`Ứng dụng Tomato trên ${platform} đang được hoàn thiện!`);
+    };
     return (
         <section className="w-full bg-[#1A1A2E] py-16 md:py-stack-xl mt-20 overflow-hidden rounded-3xl mx-auto max-w-container-max mb-10" id="app-download">
             <div className="px-6 md:px-margin-desktop grid md:grid-cols-2 items-center gap-10">
@@ -8,14 +12,14 @@ const AppDownload = () => {
                     <h2 className="text-4xl md:text-display-lg font-display-lg font-bold leading-tight">Đặt đồ ăn dễ dàng hơn với ứng dụng Tomato</h2>
                     <p className="text-body-lg opacity-80 max-w-lg">Theo dõi đơn hàng thời gian thực, nhận thông báo khuyến mãi độc quyền và thanh toán không tiền mặt chỉ với một chạm.</p>
                     <div className="flex flex-wrap gap-4">
-                        <button className="bg-black border border-white/20 px-6 py-3 rounded-xl flex items-center gap-3 hover:bg-white/10 transition-colors cursor-pointer">
+                        <button type="button" onClick={() => handleAppClick('App Store')} className="bg-black border border-white/20 px-6 py-3 rounded-xl flex items-center gap-3 hover:bg-white/10 transition-colors cursor-pointer">
                             <span className="material-symbols-outlined text-3xl">apps</span>
                             <div className="text-left">
                                 <p className="text-[10px] uppercase font-bold opacity-60">Tải trên</p>
                                 <p className="text-label-md font-bold">App Store</p>
                             </div>
                         </button>
-                        <button className="bg-black border border-white/20 px-6 py-3 rounded-xl flex items-center gap-3 hover:bg-white/10 transition-colors cursor-pointer">
+                        <button type="button" onClick={() => handleAppClick('Google Play')} className="bg-black border border-white/20 px-6 py-3 rounded-xl flex items-center gap-3 hover:bg-white/10 transition-colors cursor-pointer">
                             <span className="material-symbols-outlined text-3xl">play_arrow</span>
                             <div className="text-left">
                                 <p className="text-[10px] uppercase font-bold opacity-60">Tải trên</p>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { assets } from '../../assets/assets';
 import { useAuth } from '../../Context/AuthContext';
-import axios from "axios";
+import { userApi } from '../../api/userApi';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -24,20 +23,22 @@ const LoginPopup = ({ setShowLogin }) => {
 
     const onLogin = async (event) => {
         event.preventDefault();
-        let newUrl = url;
-        if (currState === "Đăng nhập") {
-            newUrl += "/api/user/login";
-        } else {
-            newUrl += "/api/user/register";
-        }
+        try {
+            const response =
+                currState === "Đăng nhập"
+                    ? await userApi.login(data)
+                    : await userApi.register(data);
 
-        const response = await axios.post(newUrl, data);
-        if (response.data.success) {
-            setToken(response.data.token);
-            localStorage.setItem("token", response.data.token);
-            setShowLogin(false);
-        } else {
-            toast.error(response.data.message);
+            if (response.data.success) {
+                const authToken = response.data.data || response.data.token;
+                setToken(authToken);
+                localStorage.setItem("token", authToken);
+                setShowLogin(false);
+            } else {
+                toast.error(response.data.message);
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Đăng nhập thất bại");
         }
     };
 

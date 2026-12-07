@@ -1,21 +1,21 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { assets } from '../../assets/assets';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CartContext } from '../../Context/CartContext';
 import { useAuth } from '../../Context/AuthContext';
-import { useTheme } from '../../Context/ThemeContext';
 
 const Navbar = ({ setShowLogin }) => {
-    const [menu, setMenu] = useState('home');
     const [showProfile, setShowProfile] = useState(false);
     const [avatarLoadError, setAvatarLoadError] = useState(false);
 
-    const { totalAmount, setSearchTerm } = useContext(CartContext);
+    const { cartItems, totalAmount, searchTerm, setSearchTerm } = useContext(CartContext);
     const { token, logout, user, url, isUserLoading, isUserError } = useAuth();
-    const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
+    const location = useLocation();
     const profileRef = useRef(null);
     const [menuOpen, setMenuOpen] = useState(false);
+
+    const totalCartCount = Object.values(cartItems || {}).reduce((sum, qty) => sum + (qty > 0 ? qty : 0), 0);
 
     useEffect(() => {
         const handleClickOutside = (event) => {
@@ -57,36 +57,64 @@ const Navbar = ({ setShowLogin }) => {
 
     const displayAvatar = avatarLoadError ? assets.profile_icon : getAvatarSrc(user?.avatar);
 
+    const handleSearchChange = (e) => {
+        const value = e.target.value;
+        setSearchTerm(value);
+        if (location.pathname !== '/') {
+            navigate('/');
+        }
+    };
+
+    const navLinkClass = (path) =>
+        `text-label-md font-label-md transition-opacity py-1 ${location.pathname === path ? 'text-primary border-b-2 border-primary' : 'text-on-primary hover:opacity-80'}`;
+
+    const mobileLinkClass = (path) =>
+        `text-headline-md ${location.pathname === path ? 'text-primary font-bold' : 'text-on-surface'}`;
+
     return (
         <nav className="fixed top-0 left-0 w-full z-50 px-4 md:px-margin-desktop py-4 bg-on-tertiary-fixed shadow-md">
             <div className="max-w-container-max mx-auto w-full flex justify-between items-center">
                 <div className="flex items-center gap-10">
-                    <Link to="/" onClick={() => setMenu('home')}>
+                    <Link to="/" onClick={() => setSearchTerm('')}>
                         <span className="text-headline-md font-headline-md font-extrabold text-primary">Tomato</span>
                     </Link>
-                    
+
                     <div className="hidden md:flex gap-6 items-center">
-                        <Link to='/' onClick={() => setMenu('home')} className={`text-label-md font-label-md transition-opacity py-1 ${menu === 'home' ? 'text-primary border-b-2 border-primary' : 'text-on-primary hover:opacity-80'}`}>Khám phá</Link>
-                        <Link to='/myorders' onClick={() => setMenu('orders')} className={`text-label-md font-label-md transition-opacity py-1 ${menu === 'orders' ? 'text-primary border-b-2 border-primary' : 'text-on-primary hover:opacity-80'}`}>Đơn hàng</Link>
-                        <Link to='/vouchers' onClick={() => setMenu('promos')} className={`text-label-md font-label-md transition-opacity py-1 ${menu === 'promos' ? 'text-primary border-b-2 border-primary' : 'text-on-primary hover:opacity-80'}`}>Khuyến mãi</Link>
+                        <Link to='/' className={navLinkClass('/')}>Khám phá</Link>
+                        <Link to='/restaurants' className={navLinkClass('/restaurants')}>Nhà hàng</Link>
+                        <Link to='/myorders' className={navLinkClass('/myorders')}>Đơn hàng</Link>
+                        <Link to='/vouchers' className={navLinkClass('/vouchers')}>Khuyến mãi</Link>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-4">
                     <div className="relative hidden lg:block">
-                        <input 
-                            className="bg-surface-container-low border-none rounded-full py-2 px-4 w-64 text-label-md focus:ring-2 focus:ring-primary text-on-surface placeholder:text-on-surface-variant/70" 
-                            placeholder="Tìm kiếm món ăn..." 
+                        <input
+                            className="bg-surface-container-low border-none rounded-full py-2 pl-4 pr-9 w-64 text-label-md focus:ring-2 focus:ring-primary text-on-surface placeholder:text-on-surface-variant/70"
+                            placeholder="Tìm kiếm món ăn..."
                             type="text"
-                            onChange={(e) => setSearchTerm(e.target.value)}
+                            value={searchTerm}
+                            onChange={handleSearchChange}
                         />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                aria-label="Xóa tìm kiếm"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                            >
+                                <span className="material-symbols-outlined text-[18px]">close</span>
+                            </button>
+                        )}
                     </div>
-                    
-
 
                     <div className="relative cursor-pointer" onClick={() => navigate('/cart')}>
-                        <span className="material-symbols-outlined text-primary hover:opacity-80 transition-opacity text-[28px]" style={{fontVariationSettings: "'FILL' 1"}}>shopping_cart</span>
-                        {totalAmount > 0 && <div className="absolute -top-1 -right-1 w-3 h-3 bg-error rounded-full shadow-sm"></div>}
+                        <span className="material-symbols-outlined text-primary hover:opacity-80 transition-opacity text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_cart</span>
+                        {totalAmount > 0 && (
+                            <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 bg-error text-on-error text-[10px] font-bold rounded-full flex items-center justify-center shadow-sm">
+                                {totalCartCount}
+                            </span>
+                        )}
                     </div>
 
                     {!token ? (
@@ -94,8 +122,8 @@ const Navbar = ({ setShowLogin }) => {
                     ) : (
                         <div className="relative" ref={profileRef}>
                             <div className="w-10 h-10 rounded-full bg-outline-variant overflow-hidden cursor-pointer shadow-sm border border-outline-variant/30 hover:scale-105 transition-transform" onClick={toggleProfilePopup}>
-                                <img 
-                                    className="w-full h-full object-cover" 
+                                <img
+                                    className="w-full h-full object-cover"
                                     src={displayAvatar}
                                     alt="Avatar"
                                     onError={() => setAvatarLoadError(true)}
@@ -132,7 +160,7 @@ const Navbar = ({ setShowLogin }) => {
                             )}
                         </div>
                     )}
-                    
+
                     <button className="md:hidden text-on-primary" onClick={() => setMenuOpen(true)}>
                         <span className="material-symbols-outlined text-3xl">menu</span>
                     </button>
@@ -151,9 +179,10 @@ const Navbar = ({ setShowLogin }) => {
                             </button>
                         </div>
                         <div className="flex flex-col gap-6">
-                            <Link to='/' onClick={() => { setMenu('home'); setMenuOpen(false); }} className={`text-headline-md ${menu === 'home' ? 'text-primary font-bold' : 'text-on-surface'}`}>Khám phá</Link>
-                            <Link to='/myorders' onClick={() => { setMenu('orders'); setMenuOpen(false); }} className={`text-headline-md ${menu === 'orders' ? 'text-primary font-bold' : 'text-on-surface'}`}>Đơn hàng</Link>
-                            <Link to='/vouchers' onClick={() => { setMenu('promos'); setMenuOpen(false); }} className={`text-headline-md ${menu === 'promos' ? 'text-primary font-bold' : 'text-on-surface'}`}>Khuyến mãi</Link>
+                            <Link to='/' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/')}>Khám phá</Link>
+                            <Link to='/restaurants' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/restaurants')}>Nhà hàng</Link>
+                            <Link to='/myorders' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/myorders')}>Đơn hàng</Link>
+                            <Link to='/vouchers' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/vouchers')}>Khuyến mãi</Link>
                         </div>
                     </div>
                 </>

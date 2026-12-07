@@ -1,23 +1,33 @@
 import React, { useContext, useEffect, useState } from 'react';
-import axios from "axios";
 import { toast } from 'react-toastify';
 import { CartContext } from '../../Context/CartContext';
 import { AuthContext } from '../../Context/AuthContext';
+import { voucherApi } from '../../api/voucherApi';
+import { foodApi } from '../../api/foodApi';
 import { useNavigate } from 'react-router-dom';
-import { assets } from '../../assets/assets';
 
 const Cart = () => {
-  const { cartItems, food_list, removeFromCart, totalAmount, addToCart } = useContext(CartContext);
-  const { url, token } = useContext(AuthContext);
+  const { cartItems, food_list, removeFromCart, totalAmount, addToCart, getEffectivePrice, activeRestaurant } = useContext(CartContext);
+  const { url } = useContext(AuthContext);
   const navigate = useNavigate();
 
   const [vouchers, setVouchers] = useState([]);
   const [voucherInput, setVoucherInput] = useState("");
+  const [driverNote, setDriverNote] = useState("");
+  const [runtimeConfig, setRuntimeConfig] = useState({ deliveryFeeUSD: 2, vatRate: 0.08 });
+
+  useEffect(() => {
+    foodApi.getPublicSettings()
+      .then((res) => {
+        if (res.data.success && res.data.data) setRuntimeConfig(res.data.data);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchVouchers = async () => {
       try {
-        const response = await axios.get(`${url}/api/voucher/list`);
+        const response = await voucherApi.list();
         if (response.data.success) {
           setVouchers(response.data.data);
         }
@@ -28,7 +38,6 @@ const Cart = () => {
     fetchVouchers();
   }, [url]);
 
-  const [promoCode, setPromoCode] = useState('');
   const [discountPercent, setDiscountPercent] = useState(0);
   const [discountAmountState, setDiscountAmountState] = useState(0);
 
@@ -39,10 +48,7 @@ const Cart = () => {
     }
 
     try {
-      const response = await axios.post(`${url}/api/voucher/apply`,
-        { code: voucherInput, orderAmount: totalAmount },
-        { headers: { token } }
-      );
+      const response = await voucherApi.apply(voucherInput, totalAmount);
 
       if (response.data.success) {
         const { discountPercent, discountAmount, message } = response.data.data;
@@ -58,18 +64,21 @@ const Cart = () => {
   };
 
   const subtotal = totalAmount;
-  const deliveryFee = subtotal === 0 ? 0 : 2;
+  const deliveryFee = subtotal === 0 ? 0 : Number(runtimeConfig.deliveryFeeUSD ?? 2);
+  const vatRate = Number(runtimeConfig.vatRate ?? 0.08);
   const discountAmount = discountPercent > 0
     ? (subtotal * discountPercent) / 100
     : discountAmountState;
-  // Let's add VAT like the design: Thuế VAT (8%)
-  const vat = subtotal * 0.08;
+  const vat = subtotal * vatRate;
   const total = subtotal - discountAmount + deliveryFee + vat;
 
-  // Progress for free shipping 
-  const freeShipTarget = 50;
-  const progressPercent = Math.min((subtotal / freeShipTarget) * 100, 100);
-  const amountNeeded = Math.max(freeShipTarget - subtotal, 0);
+  const crossSellItems = food_list
+    .filter((item) => {
+      if (cartItems[item.id] > 0 || item.isAvailable === false || item.stock === 0) return false;
+      if (activeRestaurant?.id && item.restaurantId && item.restaurantId !== activeRestaurant.id) return false;
+      return true;
+    })
+    .slice(0, 2);
 
   return (
     <main className="flex-grow max-w-container-max mx-auto px-4 md:px-margin-desktop py-stack-xl w-full mt-20 min-h-screen">
@@ -83,7 +92,7 @@ const Cart = () => {
             <div className="bg-surface-container-low p-stack-md rounded-xl mb-stack-lg flex flex-col gap-1 border-l-4 border-secondary">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-secondary text-sm">restaurant</span>
-                <span className="font-label-md text-label-md text-on-surface">Đang đặt tại: <span className="font-bold">Nhà hàng Tomato</span></span>
+                <span className="font-label-md text-label-md text-on-surface">Đang đặt tại: <span className="font-bold">{activeRestaurant?.name || "Nhà hàng đối tác Tomato"}</span></span>
               </div>
               <p className="text-label-sm text-label-sm text-on-surface-variant opacity-80">Thêm từ quán khác sẽ xóa giỏ hàng hiện tại</p>
             </div>
@@ -92,8 +101,10 @@ const Cart = () => {
           <div className="space-y-stack-md">
             {food_list.map((item) => {
               if (cartItems[item.id] > 0) {
+                const unitPrice = getEffectivePrice ? getEffectivePrice(item) : item.price;
+                const hasPromo = unitPrice < item.price;
                 return (
-                  <div key={item.id} className="bg-surface-container-lowest p-stack-md rounded-xl border border-outline-variant flex gap-stack-md transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
+                  <div key={item.id} className="bg-surface-container-lowest p-stack-md rounded-xl border border-outline-variant flex gap-stack-md transition-all duration-200 hover:shadow-md">
                     <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
                       <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
                     </div>
@@ -102,7 +113,10 @@ const Cart = () => {
                       <div className="flex justify-between items-start">
                         <div className="cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
                           <h3 className="font-label-md text-label-md text-on-surface font-bold line-clamp-1">{item.name}</h3>
-                          <p className="text-label-sm text-label-sm text-on-surface-variant line-clamp-1 mt-1">${item.price} / phần</p>
+                          <p className="text-label-sm text-label-sm text-on-surface-variant line-clamp-1 mt-1">
+                            ${unitPrice.toFixed(2)} / phần
+                            {hasPromo && <span className="ml-2 line-through opacity-60">${item.price.toFixed(2)}</span>}
+                          </p>
                         </div>
                         <button onClick={() => removeFromCart(item.id)} className="text-outline hover:text-error transition-colors p-1">
                           <span className="material-symbols-outlined text-[20px]">delete</span>
@@ -119,7 +133,7 @@ const Cart = () => {
                             <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>add</span>
                           </button>
                         </div>
-                        <span className="font-label-md text-[16px] md:text-label-md text-primary font-bold">${(item.price * cartItems[item.id]).toFixed(2)}</span>
+                        <span className="font-label-md text-[16px] md:text-label-md text-primary font-bold">${(unitPrice * cartItems[item.id]).toFixed(2)}</span>
                       </div>
                     </div>
                   </div>
@@ -199,7 +213,13 @@ const Cart = () => {
 
                 <div className="space-y-stack-sm mt-4">
                   <label className="font-label-md text-label-md text-on-surface">Ghi chú cho tài xế</label>
-                  <textarea className="w-full bg-surface-container-lowest border border-outline rounded-lg px-4 py-3 focus:ring-secondary focus:border-secondary outline-none text-on-surface" placeholder="Ghi chú cho tài xế..." rows="3"></textarea>
+                  <textarea
+                    value={driverNote}
+                    onChange={(e) => setDriverNote(e.target.value)}
+                    className="w-full bg-surface-container-lowest border border-outline rounded-lg px-4 py-3 focus:ring-secondary focus:border-secondary outline-none text-on-surface"
+                    placeholder="Ghi chú cho tài xế hoặc nhà hàng..."
+                    rows="3"
+                  />
                 </div>
               </div>
             </>
@@ -214,18 +234,13 @@ const Cart = () => {
               <div className="bg-surface-container-lowest rounded-xl shadow-md p-stack-lg border border-outline-variant">
                 <h2 className="font-headline-md text-[20px] font-bold text-on-tertiary-fixed mb-stack-md">Tổng cộng</h2>
 
-                {/* Free Ship Progress */}
-                <div className="mb-stack-lg bg-surface-container-low p-3 rounded-lg border border-primary-fixed">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-label-sm text-label-sm">Miễn phí giao hàng</span>
-                    <span className="text-label-sm text-label-sm font-bold text-primary">{progressPercent.toFixed(0)}%</span>
+                {/* Delivery Fee Info */}
+                <div className="mb-stack-lg bg-surface-container-low p-3 rounded-lg border border-outline-variant/60 flex items-start gap-2.5">
+                  <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">local_shipping</span>
+                  <div className="text-[12px] text-on-surface-variant leading-relaxed">
+                    <span className="font-semibold text-on-surface block">Phí giao hàng tiêu chuẩn: ${deliveryFee.toFixed(2)}</span>
+                    Áp dụng đồng giá cho đơn giao tận nơi trong khu vực phục vụ.
                   </div>
-                  <div className="h-2 bg-surface-variant rounded-full overflow-hidden">
-                    <div className="h-full bg-primary transition-all duration-500" style={{ width: `${progressPercent}%` }}></div>
-                  </div>
-                  <p className="text-[11px] mt-2 text-on-surface-variant italic">
-                    {amountNeeded > 0 ? `Thêm $${amountNeeded.toFixed(2)} để được miễn phí giao hàng` : 'Tuyệt vời! Bạn được miễn phí giao hàng.'}
-                  </p>
                 </div>
 
                 {/* Calculations */}
@@ -241,14 +256,16 @@ const Cart = () => {
                     </div>
                     <span className="font-semibold text-on-surface">${deliveryFee.toFixed(2)}</span>
                   </div>
-                  {discountPercent > 0 && (
+                  {(discountPercent > 0 || discountAmount > 0) && (
                     <div className="flex justify-between text-body-md text-body-md">
-                      <span className="text-on-surface-variant">Giảm giá ({discountPercent}%)</span>
+                      <span className="text-on-surface-variant">
+                        Giảm giá {discountPercent > 0 ? `(${discountPercent}%)` : ''}
+                      </span>
                       <span className="font-bold text-[#2D6A4F]">-${discountAmount.toFixed(2)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-body-md text-body-md">
-                    <span className="text-on-surface-variant">Thuế VAT (8%)</span>
+                    <span className="text-on-surface-variant">Thuế VAT ({Math.round(vatRate * 100)}%)</span>
                     <span className="font-semibold text-on-surface">${vat.toFixed(2)}</span>
                   </div>
                 </div>
@@ -265,7 +282,8 @@ const Cart = () => {
                     state: {
                       discountAmountState,
                       discountPercent,
-                      voucherCode: voucherInput
+                      voucherCode: voucherInput,
+                      cartNote: driverNote
                     }
                   })}
                   className="w-full bg-primary text-on-primary py-4 rounded-xl font-bold text-lg hover:bg-primary-container transform active:scale-[0.98] transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-2"
@@ -279,26 +297,30 @@ const Cart = () => {
                 </div>
               </div>
 
-              {/* Cross-sell Section */}
-              <div className="bg-surface-container-lowest rounded-xl p-stack-md border border-outline-variant">
-                <h4 className="font-label-md text-label-md font-bold mb-stack-md">Thêm vào đơn cho đủ miễn ship</h4>
-                <div className="space-y-stack-sm">
-                  {food_list.slice(0, 2).map((item, index) => (
-                    <div key={index} className="flex items-center gap-3 p-2 hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer group">
-                      <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 bg-surface-container">
-                        <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
-                      </div>
-                      <div className="flex-grow">
-                        <p className="text-label-sm text-label-sm font-bold group-hover:text-primary transition-colors line-clamp-1">{item.name}</p>
-                        <p className="text-label-sm text-label-sm text-primary font-bold">${item.price.toFixed(2)}</p>
-                      </div>
-                      <button onClick={() => addToCart(item.id)} className="text-primary hover:bg-primary-fixed-dim rounded-full p-1 transition-colors">
-                        <span className="material-symbols-outlined">add</span>
-                      </button>
-                    </div>
-                  ))}
+              {crossSellItems.length > 0 && (
+                <div className="bg-surface-container-lowest rounded-xl p-stack-md border border-outline-variant">
+                  <h4 className="font-label-md text-label-md font-bold mb-stack-md">Gợi ý thêm món</h4>
+                  <div className="space-y-stack-sm">
+                    {crossSellItems.map((item) => {
+                      const effPrice = getEffectivePrice ? getEffectivePrice(item) : item.price;
+                      return (
+                        <div key={item.id} className="flex items-center gap-3 p-2 hover:bg-surface-container-low rounded-lg transition-colors cursor-pointer group">
+                          <div className="w-12 h-12 rounded-md overflow-hidden flex-shrink-0 bg-surface-container" onClick={() => navigate(`/food/${item.id}`)}>
+                            <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
+                          </div>
+                          <div className="flex-grow" onClick={() => navigate(`/food/${item.id}`)}>
+                            <p className="text-label-sm text-label-sm font-bold group-hover:text-primary transition-colors line-clamp-1">{item.name}</p>
+                            <p className="text-label-sm text-label-sm text-primary font-bold">${effPrice.toFixed(2)}</p>
+                          </div>
+                          <button onClick={() => addToCart(item.id)} className="text-primary hover:bg-primary-fixed-dim rounded-full p-1 transition-colors">
+                            <span className="material-symbols-outlined">add</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         )}

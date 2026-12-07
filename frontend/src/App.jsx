@@ -26,6 +26,10 @@ const Vouchers = lazy(() => import('./pages/Vouchers/Vouchers'));
 const Restaurants = lazy(() => import('./pages/Restaurants/Restaurants'));
 const RestaurantDetails = lazy(() => import('./pages/RestaurantDetails/RestaurantDetails'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
+const Faq = lazy(() => import('./pages/Faq/Faq'));
+const Contact = lazy(() => import('./pages/Contact/Contact'));
+const PartnerApply = lazy(() => import('./pages/PartnerApply/PartnerApply'));
+const CategoryFoods = lazy(() => import('./pages/CategoryFoods/CategoryFoods'));
 
 const LoadingFallback = () => (
   <div className='verify' style={{minHeight: '60vh'}}>
@@ -58,7 +62,7 @@ const App = () => {
       <ErrorBoundary>
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
-            <Route path='/' element={<Home/>}/>
+            <Route path='/' element={<Home setShowLogin={setShowLogin}/>}/>
             <Route path='/cart' element={<Cart/>}/>
             <Route path='/order' element={<PlaceOrder/>}/>
             <Route path='/verify' element={<Verify />} />
@@ -74,6 +78,10 @@ const App = () => {
             <Route path='/restaurants' element={<Restaurants />} />
             <Route path='/restaurant/:id' element={<RestaurantDetails />} />
             <Route path='/settings' element={<Settings />} />
+            <Route path='/faq' element={<Faq />} />
+            <Route path='/contact' element={<Contact />} />
+            <Route path='/partner-apply' element={<PartnerApply />} />
+            <Route path='/category/:slug' element={<CategoryFoods />} />
           </Routes>
         </Suspense>
       </ErrorBoundary>

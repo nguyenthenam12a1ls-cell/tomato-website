@@ -27,7 +27,7 @@
 
 .chatbot-window {
     width: 350px;
-    height: 450px;
+    height: 490px;
     background-color: white;
     border-radius: 10px;
     box-shadow: 0 5px 25px rgba(0, 0, 0, 0.15);
@@ -102,15 +102,43 @@
 }
 
 .chatbot-options {
-    padding: 15px;
+    padding: 10px 12px;
     border-top: 1px solid #eee;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     background-color: white;
-    overflow-y: auto; 
-    /* Thêm chiều cao tối đa để nó cuộn */
-    max-height: 160px;
+    overflow-y: auto;
+    max-height: 120px;
+}
+.chatbot-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid #eee;
+    background: #fff;
+}
+.chatbot-input-row input {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+    font-size: 13px;
+    outline: none;
+}
+.chatbot-input-row button {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #b61a09;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+}
+.chatbot-input-row button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 .chatbot-option-btn {
     width: 100%;
