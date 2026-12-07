@@ -1,59 +1,54 @@
-name: Tự động Kiểm tra và Đóng thùng Backend
+name: Tomato CI & Docker Build
 
-# Kích hoạt Robot mỗi khi có người push code lên nhánh main
 on:
   push:
     branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
 
 jobs:
-  # Công việc 1: Chạy Test tự động (Continuous Integration)
-  test-and-build:
-    runs-on: ubuntu-latest # Thuê một cái máy tính Linux ảo của Github
-
+  backend-test:
+    runs-on: ubuntu-latest
     steps:
-      # Bước 1: Copy code của bạn vào máy tính ảo
-      - name: Lấy code về
-        uses: actions/checkout@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      # Bước 2: Cài Node.js bản 20
-      - name: Cài đặt Node.js
-        uses: actions/setup-node@v3
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: '20'
+          dotnet-version: "10.0.x"
 
-      # Bước 3: Đi vào thư mục backend và cài thư viện
-      - name: Cài đặt thư viện
+      - name: Restore dependencies
+        run: dotnet restore backend-dotnet/Tomato.sln
+
+      - name: Build solution
+        run: dotnet build backend-dotnet/Tomato.sln --configuration Release --no-restore
+
+      - name: Run backend unit test suites
+        run: dotnet test backend-dotnet/Tomato.sln --configuration Release --no-build --filter "FullyQualifiedName~Unit"
+
+      - name: Build backend Docker image
+        run: docker build -t tomato-backend:latest ./backend-dotnet
+
+  web-apps-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [ frontend, admin, merchant ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+
+      - name: Lint & Build ${{ matrix.app }}
         run: |
-          cd backend
-          npm install
-
-      # Bước 3.5: Sinh Prisma Client
-      - name: Sinh Prisma Client
-        run: |
-          cd backend
-          npx prisma generate
-        env:
-          DATABASE_URL: "postgresql://dummy:dummy@localhost/dummy"
-
-      # Bước 4: Chạy Test tự động! Nếu test xịt, Robot sẽ báo lỗi đỏ lòm và dừng lại ngay!
-      - name: Chạy Test
-        run: |
-          cd backend
-          npm test
-        env:
-          DATABASE_URL: "postgresql://dummy:dummy@localhost/dummy"
-          REDIS_URL: "redis://localhost:6379"
-          JWT_SECRET: "dummy_jwt_secret_key_for_testing_12345"
-          FRONTEND_URL: "http://localhost:5173"
-          STRIPE_SECRET_KEY: "sk_test_dummy_key"
-          VNP_HASHSECRET: "dummy_vnpay_hashsecret"
-          VNP_TMNCODE: "dummy_vnpay_tmncode"
-          GOOGLE_CLIENT_ID: "dummy_google_client_id"
-          GOOGLE_CLIENT_SECRET: "dummy_google_client_secret"
-
-      # Bước 5: Nếu Test PASS, bắt đầu đóng thùng Docker tự động
-      - name: Đóng thùng Docker
-        run: |
-          cd backend
-          docker build -t tomato-backend:latest .
-
+          cd ${{ matrix.app }}
+          npm ci
+          npm run lint
+          npm run build
