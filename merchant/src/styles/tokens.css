@@ -1,0 +1,155 @@
+/* Tomato Design System Tokens — Shared across Frontend, Admin & Merchant */
+:root {
+  /* Brand & Surface Colors */
+  --tm-primary: #b61a09;
+  --tm-primary-hover: #da3621;
+  --tm-primary-fixed: #ffdad4;
+  --tm-primary-fixed-text: #910900;
+  --tm-secondary: #ab3500;
+  --tm-secondary-container: #fe6a34;
+
+  --tm-surface: #fff8f6;
+  --tm-surface-card: #ffffff;
+  --tm-surface-low: #fff0ee;
+  --tm-surface-container: #ffe9e5;
+  --tm-surface-high: #ffe2dd;
+
+  --tm-text: #271815;
+  --tm-text-muted: #5b403b;
+  --tm-charcoal: #1a1a2e;
+  --tm-border: #e4beb7;
+  --tm-border-subtle: rgba(228, 190, 183, 0.55);
+
+  /* Semantic Status */
+  --tm-success-bg: #ecfdf5;
+  --tm-success-text: #047857;
+  --tm-success-border: #a7f3d0;
+  --tm-warning-bg: #fffbeb;
+  --tm-warning-text: #b45309;
+  --tm-warning-border: #fde68a;
+  --tm-info-bg: #f0f9ff;
+  --tm-info-text: #0369a1;
+  --tm-info-border: #bae6fd;
+  --tm-error-bg: #ffdad6;
+  --tm-error-text: #ba1a1a;
+  --tm-error-border: rgba(186, 26, 26, 0.3);
+
+  /* Typography */
+  --tm-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Spacing & Radius */
+  --tm-radius-sm: 6px;
+  --tm-radius-md: 8px;
+  --tm-radius-lg: 12px;
+  --tm-radius-xl: 16px;
+  --tm-radius-pill: 9999px;
+
+  /* Shadows */
+  --tm-shadow-sm: 0 1px 3px rgba(39, 24, 21, 0.06);
+  --tm-shadow-md: 0 4px 14px rgba(39, 24, 21, 0.08);
+  --tm-shadow-lg: 0 14px 32px rgba(39, 24, 21, 0.14);
+}
+
+/* Shared Primitive Styles */
+.tm-card {
+  background: var(--tm-surface-card);
+  border: 1px solid var(--tm-border-subtle);
+  border-radius: var(--tm-radius-xl);
+  box-shadow: var(--tm-shadow-sm);
+}
+
+.tm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--tm-font-sans);
+  font-weight: 700;
+  border-radius: var(--tm-radius-lg);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+}
+
+.tm-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.tm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tm-btn-sm { padding: 6px 12px; font-size: 12px; border-radius: var(--tm-radius-md); }
+.tm-btn-md { padding: 10px 18px; font-size: 14px; }
+.tm-btn-lg { padding: 12px 24px; font-size: 15px; }
+
+.tm-btn-primary { background: var(--tm-primary); color: #ffffff; }
+.tm-btn-primary:hover:not(:disabled) { background: var(--tm-primary-hover); }
+
+.tm-btn-secondary { background: var(--tm-surface-container); color: var(--tm-text); }
+.tm-btn-secondary:hover:not(:disabled) { background: var(--tm-surface-high); }
+
+.tm-btn-outline { background: var(--tm-surface-card); color: var(--tm-text); border-color: var(--tm-border); }
+.tm-btn-outline:hover:not(:disabled) { background: var(--tm-surface-low); }
+
+.tm-btn-danger { background: transparent; color: var(--tm-error-text); border-color: var(--tm-error-text); }
+.tm-btn-danger:hover:not(:disabled) { background: var(--tm-error-bg); }
+
+.tm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--tm-radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.tm-badge-primary { background: var(--tm-primary-fixed); color: var(--tm-primary-fixed-text); border-color: rgba(182, 26, 9, 0.2); }
+.tm-badge-success { background: var(--tm-success-bg); color: var(--tm-success-text); border-color: var(--tm-success-border); }
+.tm-badge-warning { background: var(--tm-warning-bg); color: var(--tm-warning-text); border-color: var(--tm-warning-border); }
+.tm-badge-info { background: var(--tm-info-bg); color: var(--tm-info-text); border-color: var(--tm-info-border); }
+.tm-badge-error { background: var(--tm-error-bg); color: var(--tm-error-text); border-color: var(--tm-error-border); }
+.tm-badge-neutral { background: var(--tm-surface-container); color: var(--tm-text-muted); border-color: var(--tm-border-subtle); }
+
+.tm-input, .tm-select, .tm-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--tm-radius-lg);
+  border: 1px solid var(--tm-border);
+  background: var(--tm-surface-card);
+  color: var(--tm-text);
+  font-family: var(--tm-font-sans);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tm-input:focus, .tm-select:focus, .tm-textarea:focus {
+  border-color: var(--tm-primary);
+  box-shadow: 0 0 0 3px rgba(182, 26, 9, 0.12);
+}
+
+.tm-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(26, 26, 46, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.tm-dialog {
+  width: 100%;
+  max-width: 440px;
+  background: var(--tm-surface-card);
+  border-radius: var(--tm-radius-xl);
+  border: 1px solid var(--tm-border-subtle);
+  box-shadow: var(--tm-shadow-lg);
+  padding: 24px;
+}
