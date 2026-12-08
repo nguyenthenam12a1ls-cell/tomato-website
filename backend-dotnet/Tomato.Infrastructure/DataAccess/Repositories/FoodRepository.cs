@@ -25,6 +25,22 @@ public sealed class FoodRepository : IFoodRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyDictionary<int, (double AverageRating, int ReviewCount)>> FindFoodRatingSummariesAsync(CancellationToken ct = default)
+    {
+        var rows = await _db.Reviews
+            .AsNoTracking()
+            .GroupBy(r => r.FoodId)
+            .Select(g => new
+            {
+                FoodId = g.Key,
+                Avg = g.Average(r => (double)r.Rating),
+                Count = g.Count()
+            })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.FoodId, r => (r.Avg, r.Count));
+    }
+
     public async Task<Food?> FindByIdWithDetailsAsync(int id, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;

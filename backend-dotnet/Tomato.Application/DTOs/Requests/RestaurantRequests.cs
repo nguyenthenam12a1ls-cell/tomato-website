@@ -7,6 +7,7 @@ public sealed class NearbyRestaurantsQuery
     public string? Radius { get; set; }
     public string? Province { get; set; }
     public string? District { get; set; }
+    public string? Collection { get; set; }
 }
 
 public sealed class ApplyPartnerRequest

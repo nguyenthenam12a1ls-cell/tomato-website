@@ -100,7 +100,13 @@ public sealed class OrderService : IOrderService
         var deliveryFee = runtimeSettings.DeliveryFeeUsd;
         var vatAmount = Math.Round(subtotal * runtimeSettings.VatRate, 2, MidpointRounding.AwayFromZero);
 
-        double discountAmount = 0;
+        var totalQuantity = resolvedItems.Sum(i => i.Quantity);
+        var bulkDiscountPercent = GetBulkDiscountPercent(totalQuantity);
+        var bulkDiscountAmount = bulkDiscountPercent > 0
+            ? Math.Round((subtotal * bulkDiscountPercent) / 100.0, 2, MidpointRounding.AwayFromZero)
+            : 0;
+
+        double voucherDiscountAmount = 0;
         int? voucherId = null;
         int? voucherMaxUses = null;
         var voucherCode = string.Empty;
@@ -124,7 +130,7 @@ public sealed class OrderService : IOrderService
                 throw new BusinessRuleException($"Đơn hàng cần đạt tối thiểu $ {voucher.MinOrder}");
             }
 
-            discountAmount = string.Equals(voucher.DiscountType, "percent", StringComparison.OrdinalIgnoreCase)
+            voucherDiscountAmount = string.Equals(voucher.DiscountType, "percent", StringComparison.OrdinalIgnoreCase)
                 ? Math.Round((subtotal * voucher.Discount) / 100.0, 2, MidpointRounding.AwayFromZero)
                 : Math.Round(voucher.Discount, 2, MidpointRounding.AwayFromZero);
 
@@ -132,6 +138,11 @@ public sealed class OrderService : IOrderService
             voucherMaxUses = voucher.MaxUses;
             voucherCode = voucher.Code;
         }
+
+        var discountAmount = Math.Round(
+            Math.Min(subtotal, bulkDiscountAmount + voucherDiscountAmount),
+            2,
+            MidpointRounding.AwayFromZero);
 
         var amountUsd = Math.Max(0.01, Math.Round(subtotal - discountAmount + deliveryFee + vatAmount, 2, MidpointRounding.AwayFromZero));
         var isVnd = normalizedMethod is PaymentMethods.VnPay or PaymentMethods.Cod;
@@ -760,6 +771,13 @@ public sealed class OrderService : IOrderService
             "Đặt hàng thành công! Vui lòng thanh toán khi nhận hàng.",
             new PlaceOrderPaymentPayload(OrderId: order.Id),
             deduplicated);
+    }
+
+    public static int GetBulkDiscountPercent(int totalQuantity)
+    {
+        if (totalQuantity >= 5) return 10;
+        if (totalQuantity >= 3) return 5;
+        return 0;
     }
 
     private async Task SendOrderConfirmationSafeAsync(Order order, CancellationToken ct)

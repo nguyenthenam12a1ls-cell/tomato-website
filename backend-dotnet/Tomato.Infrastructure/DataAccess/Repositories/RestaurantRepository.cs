@@ -76,7 +76,61 @@ public sealed class RestaurantRepository : IRestaurantRepository
             query = query.Where(r => r.District.ToLower().Contains(d));
         }
 
-        return await query.OrderByDescending(r => r.CreatedAt).ToListAsync(ct);
+        return await query
+            .Include(r => r.Foods)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<RestaurantFoodStatRow>> FindFoodsWithStatsByRestaurantIdAsync(
+        int restaurantId,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        var foods = await _db.Foods
+            .AsNoTracking()
+            .Where(f => f.RestaurantId == restaurantId)
+            .Include(f => f.Restaurant)
+            .Include(f => f.FlashSales.Where(fs => fs.IsActive && fs.EndsAt > now))
+            .OrderBy(f => f.Id)
+            .ToListAsync(ct);
+
+        if (foods.Count == 0)
+        {
+            return [];
+        }
+
+        var foodIds = foods.Select(f => f.Id).ToList();
+
+        var soldByFood = await _db.OrderItems
+            .AsNoTracking()
+            .Where(oi => oi.FoodId.HasValue &&
+                         foodIds.Contains(oi.FoodId.Value) &&
+                         oi.Order.Status != OrderStatuses.Cancelled &&
+                         (oi.Order.Payment || oi.Order.Status == OrderStatuses.Delivered))
+            .GroupBy(oi => oi.FoodId!.Value)
+            .Select(g => new { FoodId = g.Key, SoldCount = g.Sum(x => x.Quantity) })
+            .ToDictionaryAsync(x => x.FoodId, x => x.SoldCount, ct);
+
+        var reviewsByFood = await _db.Reviews
+            .AsNoTracking()
+            .Where(r => foodIds.Contains(r.FoodId))
+            .GroupBy(r => r.FoodId)
+            .Select(g => new
+            {
+                FoodId = g.Key,
+                ReviewCount = g.Count(),
+                AverageRating = g.Average(x => (double)x.Rating)
+            })
+            .ToDictionaryAsync(x => x.FoodId, ct);
+
+        return foods.Select(food =>
+        {
+            var sold = soldByFood.GetValueOrDefault(food.Id, 0);
+            var rev = reviewsByFood.GetValueOrDefault(food.Id);
+            var avg = rev is not null ? Math.Round(rev.AverageRating, 1, MidpointRounding.AwayFromZero) : 0.0;
+            return new RestaurantFoodStatRow(food, sold, avg, rev?.ReviewCount ?? 0);
+        }).ToList();
     }
 
     public async Task<Restaurant?> FindByIdAsync(int id, CancellationToken ct = default) =>

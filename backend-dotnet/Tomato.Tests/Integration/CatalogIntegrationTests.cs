@@ -71,6 +71,29 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
             tags.ValueKind.Should().Be(JsonValueKind.Array);
             first.TryGetProperty("effectivePrice", out _).Should().BeTrue();
             first.TryGetProperty("discountPercent", out _).Should().BeTrue();
+            first.TryGetProperty("averageRating", out _).Should().BeTrue();
+            first.TryGetProperty("reviewCount", out _).Should().BeTrue();
+            first.TryGetProperty("estimatedDeliveryMinutes", out var etaMin).Should().BeTrue();
+            etaMin.GetInt32().Should().BeGreaterThan(0);
+        }
+
+        var suggestionsRes = await client.GetAsync("/api/food/suggestions?q=Pho&limit=6");
+        suggestionsRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var doc = JsonDocument.Parse(await suggestionsRes.Content.ReadAsStringAsync()))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            data.TryGetProperty("dishes", out _).Should().BeTrue();
+            data.TryGetProperty("restaurants", out _).Should().BeTrue();
+            data.TryGetProperty("ingredients", out _).Should().BeTrue();
+        }
+
+        var smartRes = await client.GetAsync("/api/food/list?minPrice=10&maxPrice=30&isVegetarian=true&sortBy=price_asc");
+        smartRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var doc = JsonDocument.Parse(await smartRes.Content.ReadAsStringAsync()))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            data.GetArrayLength().Should().BeGreaterThan(0);
+            data.EnumerateArray().All(x => x.GetProperty("isVegetarian").GetBoolean()).Should().BeTrue();
         }
 
         var pagedRes = await client.GetAsync("/api/food/list?category=Salad&page=1&limit=5");
@@ -107,6 +130,40 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
             data.TryGetProperty("totalCount", out var totalCount).Should().BeTrue();
             totalCount.GetInt32().Should().BeGreaterThanOrEqualTo(8);
         }
+
+        // 3b. Restaurant Collections & Highlights
+        var colRes = await client.GetAsync("/api/restaurant/collections");
+        colRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var doc = JsonDocument.Parse(await colRes.Content.ReadAsStringAsync()))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            data.GetArrayLength().Should().Be(4);
+            var keys = data.EnumerateArray().Select(x => x.GetProperty("key").GetString()).ToList();
+            keys.Should().Contain(["breakfast", "late-night", "healthy", "fast-food"]);
+            data.EnumerateArray().All(x => x.GetProperty("restaurantCount").GetInt32() > 0).Should().BeTrue();
+        }
+
+        var colFilterRes = await client.GetAsync("/api/restaurant/nearby?collection=breakfast");
+        colFilterRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var doc = JsonDocument.Parse(await colFilterRes.Content.ReadAsStringAsync()))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            data.GetProperty("restaurants").GetArrayLength().Should().BeGreaterThan(0);
+        }
+
+        var hlRes = await client.GetAsync("/api/restaurant/1/highlights");
+        hlRes.StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var doc = JsonDocument.Parse(await hlRes.Content.ReadAsStringAsync()))
+        {
+            var data = doc.RootElement.GetProperty("data");
+            data.GetProperty("restaurantId").GetInt32().Should().Be(1);
+            data.GetProperty("bestSellers").ValueKind.Should().Be(JsonValueKind.Array);
+            data.GetProperty("topRated").ValueKind.Should().Be(JsonValueKind.Array);
+            data.GetProperty("featured").GetArrayLength().Should().BeGreaterThan(0);
+        }
+
+        var missingHlRes = await client.GetAsync("/api/restaurant/999999/highlights");
+        missingHlRes.StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         // 4. Active Flash Sales
         var fsRes = await client.GetAsync("/api/flashsale/list");

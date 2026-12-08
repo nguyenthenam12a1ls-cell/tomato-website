@@ -100,7 +100,14 @@ public sealed class FoodService : IFoodService
         return detailed.ToFoodDto(now);
     }
 
-    public async Task<FoodListResult> GetFoodsAsync(FoodQueryRequest query, CancellationToken ct = default)
+    private static readonly string[] KnownIngredients =
+    [
+        "Bò", "Gà", "Thịt heo", "Vịt", "Tôm", "Cua", "Cá hồi", "Hải sản",
+        "Trứng", "Phô mai", "Nấm", "Đậu hũ", "Salad", "Thảo mộc", "Rau củ",
+        "Mì", "Phở", "Cơm", "Bánh", "Ớt", "Tỏi", "Tiêu"
+    ];
+
+    private async Task<List<FoodDto>> LoadCatalogDtosAsync(CancellationToken ct)
     {
         try
         {
@@ -131,8 +138,16 @@ public sealed class FoodService : IFoodService
         if (serialized is null)
         {
             var foods = await _foodRepository.FindAllWithDetailsAsync(ct);
+            var ratingSummaries = await _foodRepository.FindFoodRatingSummariesAsync(ct)
+                ?? new Dictionary<int, (double AverageRating, int ReviewCount)>();
             var utcNow = DateTime.UtcNow;
-            serialized = foods.Select(f => f.ToFoodDto(utcNow)).ToList();
+
+            serialized = foods.Select(f =>
+            {
+                ratingSummaries.TryGetValue(f.Id, out var stat);
+                return f.ToFoodDto(utcNow, stat.ReviewCount > 0 ? stat.AverageRating : null, stat.ReviewCount);
+            }).ToList();
+
             await _cache.SetStringAsync(
                 CacheKeys.FoodsAll,
                 JsonSerializer.Serialize(serialized, CacheJsonOptions),
@@ -140,22 +155,91 @@ public sealed class FoodService : IFoodService
                 ct);
         }
 
+        return serialized;
+    }
+
+    private static bool MatchesSearchTerm(FoodDto food, string term)
+    {
+        if (food.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            food.Description.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            food.Category.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+            (food.Restaurant?.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+        {
+            return true;
+        }
+
+        return food.DietaryTags.Any(t => t.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+               food.Allergens.Any(a => a.Contains(term, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public async Task<FoodListResult> GetFoodsAsync(FoodQueryRequest query, CancellationToken ct = default)
+    {
+        var serialized = await LoadCatalogDtosAsync(ct);
         IEnumerable<FoodDto> filtered = serialized;
 
         if (!string.IsNullOrWhiteSpace(query.Category) &&
             !string.Equals(query.Category, "All", StringComparison.OrdinalIgnoreCase))
         {
-            filtered = filtered.Where(f => f.Category == query.Category);
+            filtered = filtered.Where(f => string.Equals(f.Category, query.Category.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var q = query.Search.Trim();
-            filtered = filtered.Where(f =>
-                f.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                f.Description.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                f.Category.Contains(q, StringComparison.OrdinalIgnoreCase));
+            filtered = filtered.Where(f => MatchesSearchTerm(f, q));
         }
+
+        if (query.MinRating is > 0)
+        {
+            filtered = filtered.Where(f => f.AverageRating >= query.MinRating.Value);
+        }
+
+        if (query.MinPrice.HasValue)
+        {
+            filtered = filtered.Where(f => f.EffectivePrice >= query.MinPrice.Value);
+        }
+
+        if (query.MaxPrice.HasValue)
+        {
+            filtered = filtered.Where(f => f.EffectivePrice <= query.MaxPrice.Value);
+        }
+
+        if (query.MaxDeliveryMinutes is > 0)
+        {
+            filtered = filtered.Where(f => f.EstimatedDeliveryMinutes <= query.MaxDeliveryMinutes.Value);
+        }
+
+        if (query.OnlyDeals == true)
+        {
+            filtered = filtered.Where(f => f.DiscountPercent > 0 || f.EffectivePrice >= 22);
+        }
+
+        if (query.IsVegetarian == true)
+        {
+            filtered = filtered.Where(f => f.IsVegetarian);
+        }
+
+        if (query.MaxSpicyLevel.HasValue)
+        {
+            filtered = filtered.Where(f => f.SpicyLevel <= query.MaxSpicyLevel.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.DietaryTag))
+        {
+            var tag = query.DietaryTag.Trim();
+            filtered = filtered.Where(f =>
+                f.DietaryTags.Any(t => t.Contains(tag, StringComparison.OrdinalIgnoreCase)) ||
+                (string.Equals(tag, "vegetarian", StringComparison.OrdinalIgnoreCase) && f.IsVegetarian));
+        }
+
+        filtered = query.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "rating_desc" => filtered.OrderByDescending(f => f.AverageRating).ThenByDescending(f => f.ReviewCount),
+            "price_asc" => filtered.OrderBy(f => f.EffectivePrice),
+            "price_desc" => filtered.OrderByDescending(f => f.EffectivePrice),
+            "delivery_asc" => filtered.OrderBy(f => f.EstimatedDeliveryMinutes).ThenByDescending(f => f.AverageRating),
+            _ => filtered
+        };
 
         var filteredList = filtered.ToList();
 
@@ -177,6 +261,80 @@ public sealed class FoodService : IFoodService
         }
 
         return new FoodListResult(filteredList, null);
+    }
+
+    public async Task<SearchSuggestionsDto> GetSearchSuggestionsAsync(string? query, int limit = 8, CancellationToken ct = default)
+    {
+        var q = query?.Trim() ?? string.Empty;
+        var cappedLimit = Math.Clamp(limit, 1, 20);
+        var foods = await LoadCatalogDtosAsync(ct);
+
+        if (string.IsNullOrWhiteSpace(q))
+        {
+            var popularDishes = foods
+                .OrderByDescending(f => f.DiscountPercent > 0)
+                .ThenByDescending(f => f.AverageRating)
+                .Take(Math.Min(5, cappedLimit))
+                .Select(f => new SearchFoodSuggestionDto(
+                    f.Id,
+                    f.Name,
+                    f.Category,
+                    f.Image,
+                    f.EffectivePrice,
+                    f.DiscountPercent,
+                    f.AverageRating,
+                    f.Restaurant?.Name))
+                .ToList();
+
+            return new SearchSuggestionsDto(q, popularDishes, [], KnownIngredients.Take(6).ToList());
+        }
+
+        var dishes = foods
+            .Where(f => MatchesSearchTerm(f, q))
+            .OrderByDescending(f => f.Name.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(f => f.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(f => f.AverageRating)
+            .Take(cappedLimit)
+            .Select(f => new SearchFoodSuggestionDto(
+                f.Id,
+                f.Name,
+                f.Category,
+                f.Image,
+                f.EffectivePrice,
+                f.DiscountPercent,
+                f.AverageRating,
+                f.Restaurant?.Name))
+            .ToList();
+
+        var allRestaurants = await _restaurantRepository.FindWithLocationFilterAsync(null, null, onlyApproved: true, ct)
+            ?? [];
+        var restaurants = allRestaurants
+            .Where(r =>
+                r.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Province.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.District.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Description.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Take(Math.Min(4, cappedLimit))
+            .Select(r => new SearchRestaurantSuggestionDto(
+                r.Id,
+                r.Name,
+                r.Province,
+                r.District,
+                r.Image,
+                r.Rating,
+                r.DeliveryTime))
+            .ToList();
+
+        var ingredientCandidates = KnownIngredients
+            .Where(ing => ing.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                          foods.Any(f => MatchesSearchTerm(f, ing)))
+            .Concat(foods.SelectMany(f => f.Allergens.Concat(f.DietaryTags))
+                .Where(tag => tag.Contains(q, StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(5)
+            .ToList();
+
+        return new SearchSuggestionsDto(q, dishes, restaurants, ingredientCandidates);
     }
 
     public async Task<FoodDto> GetFoodByIdAsync(int foodId, CancellationToken ct = default)

@@ -5,6 +5,7 @@ using Tomato.Application.DTOs.Requests;
 using Tomato.Application.Interfaces.ExternalServices;
 using Tomato.Application.Interfaces.Repositories;
 using Tomato.Application.Services.Implementations;
+using Tomato.Application.Services.Interfaces;
 using Tomato.Domain.Constants;
 using Tomato.Domain.Entities;
 using Tomato.Domain.Exceptions;
@@ -156,5 +157,175 @@ public sealed class CatalogServicesTests
         fallbackRes.NearbyCount.Should().Be(0);
         fallbackRes.FallbackToAll.Should().BeTrue();
         fallbackRes.Restaurants.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task RestaurantService_GetCollectionsAndFilter_ShouldMatchThemesAndTags()
+    {
+        var repo = new Mock<IRestaurantRepository>();
+        var cache = new Mock<ICacheService>();
+        var audit = new Mock<IAuditLogRepository>();
+        var storage = new Mock<IFileStorageService>();
+        var geo = new NominatimGeoClient();
+
+        repo.Setup(r => r.FindWithLocationFilterAsync(null, null, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Restaurant>
+            {
+                new()
+                {
+                    Id = 1,
+                    Name = "Morning Pho",
+                    Hours = "06:30-22:00",
+                    ApprovalStatus = ApprovalStatuses.Approved,
+                    Tags = "[\"Châu Á\",\"Ăn sáng\",\"Healthy\"]",
+                    Foods = new List<Food> { new() { Id = 1, Name = "Phở Bò", Category = "Phở" } }
+                },
+                new()
+                {
+                    Id = 2,
+                    Name = "Midnight Burger",
+                    Hours = "10:00-01:30",
+                    ApprovalStatus = ApprovalStatuses.Approved,
+                    Tags = "[\"Châu Mỹ\",\"Ăn đêm\",\"Đồ ăn nhanh\"]",
+                    Foods = new List<Food> { new() { Id = 2, Name = "Burger", Category = "Burger" } }
+                }
+            });
+
+        var svc = new RestaurantService(repo.Object, geo, storage.Object, cache.Object, audit.Object);
+
+        var collections = await svc.GetCollectionsAsync();
+        collections.Should().HaveCount(4);
+        collections.First(c => c.Key == "breakfast").RestaurantCount.Should().Be(1);
+        collections.First(c => c.Key == "late-night").RestaurantCount.Should().Be(1);
+        collections.First(c => c.Key == "healthy").RestaurantCount.Should().Be(1);
+        collections.First(c => c.Key == "fast-food").RestaurantCount.Should().Be(1);
+
+        var breakfastOnly = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Collection = "breakfast" });
+        breakfastOnly.Restaurants.Should().ContainSingle(r => r.Name == "Morning Pho");
+
+        var lateNightOnly = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Collection = "late-night" });
+        lateNightOnly.Restaurants.Should().ContainSingle(r => r.Name == "Midnight Burger");
+    }
+
+    [Fact]
+    public async Task RestaurantService_GetHighlightsAsync_ShouldRankBestSellersTopRatedAndFeaturedWithFallback()
+    {
+        var repo = new Mock<IRestaurantRepository>();
+        var cache = new Mock<ICacheService>();
+        var audit = new Mock<IAuditLogRepository>();
+        var storage = new Mock<IFileStorageService>();
+        var geo = new NominatimGeoClient();
+
+        repo.Setup(r => r.FindByIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Restaurant { Id = 1, Name = "Test Bistro", ApprovalStatus = ApprovalStatuses.Approved });
+
+        repo.Setup(r => r.FindFoodsWithStatsByRestaurantIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<RestaurantFoodStatRow>
+            {
+                new(new Food { Id = 10, Name = "Top Rated Dish", Price = 100000, Category = "Main", RestaurantId = 1 }, SoldCount: 2, AverageRating: 5.0, ReviewCount: 4),
+                new(new Food { Id = 11, Name = "Best Seller Dish", Price = 80000, Category = "Main", RestaurantId = 1 }, SoldCount: 15, AverageRating: 4.2, ReviewCount: 5),
+                new(new Food { Id = 12, Name = "Fallback Dish", Price = 90000, Category = "Side", RestaurantId = 1 }, SoldCount: 0, AverageRating: 0, ReviewCount: 0)
+            });
+
+        var svc = new RestaurantService(repo.Object, geo, storage.Object, cache.Object, audit.Object);
+
+        var highlights = await svc.GetRestaurantHighlightsAsync(1);
+        highlights.RestaurantId.Should().Be(1);
+        highlights.BestSellers.First().Food.Id.Should().Be(11);
+        highlights.BestSellers.First().SoldCount.Should().Be(15);
+        highlights.TopRated.First().Food.Id.Should().Be(10);
+        highlights.TopRated.First().AverageRating.Should().Be(5.0);
+        highlights.BestSellers.Should().HaveCount(2);
+        highlights.TopRated.Should().HaveCount(2);
+        highlights.Featured.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public async Task FoodService_SmartFiltersAndSearchSuggestions_ShouldMatchIngredientsRestaurantsRatingsAndDeals()
+    {
+        var foodRepo = new Mock<IFoodRepository>();
+        var restRepo = new Mock<IRestaurantRepository>();
+        var flashSaleSvc = new Mock<IFlashSaleService>();
+        var storage = new Mock<IFileStorageService>();
+        var cache = new Mock<ICacheService>();
+        var audit = new Mock<IAuditLogRepository>();
+
+        var foods = new List<Food>
+        {
+            new()
+            {
+                Id = 1,
+                Name = "Phở Bò Wagyu",
+                Description = "Nước dùng ninh xương bò và thảo mộc",
+                Price = 24,
+                Category = "Châu Á",
+                IsVegetarian = false,
+                SpicyLevel = 1,
+                DietaryTags = "[\"high-protein\"]",
+                Allergens = "[\"beef\"]",
+                StockQuantity = 20,
+                IsAvailable = true,
+                RestaurantId = 1,
+                Restaurant = new Restaurant { Id = 1, Name = "Bistro Hà Nội", Rating = 4.8, DeliveryTime = "20-30 phút", IsOpen = true }
+            },
+            new()
+            {
+                Id = 2,
+                Name = "Salad Nấm Hữu Cơ",
+                Description = "Rau củ tươi và nấm shiitake",
+                Price = 11,
+                Category = "Healthy",
+                IsVegetarian = true,
+                SpicyLevel = 0,
+                DietaryTags = "[\"vegan\",\"healthy\"]",
+                Allergens = "[]",
+                StockQuantity = 15,
+                IsAvailable = true,
+                RestaurantId = 2,
+                Restaurant = new Restaurant { Id = 2, Name = "Green Bowl", Rating = 4.2, DeliveryTime = "35-45 phút", IsOpen = true }
+            }
+        };
+
+        foodRepo.Setup(r => r.FindAllWithDetailsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(foods);
+        foodRepo.Setup(r => r.FindFoodRatingSummariesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<int, (double AverageRating, int ReviewCount)>
+            {
+                [1] = (4.9, 12),
+                [2] = (4.1, 4)
+            });
+
+        restRepo.Setup(r => r.FindWithLocationFilterAsync(null, null, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([foods[0].Restaurant!, foods[1].Restaurant!]);
+
+        var svc = new FoodService(foodRepo.Object, restRepo.Object, flashSaleSvc.Object, storage.Object, cache.Object, audit.Object);
+
+        // Search by restaurant name
+        var byRest = await svc.GetFoodsAsync(new FoodQueryRequest { Search = "Bistro" });
+        byRest.Items.Should().ContainSingle(f => f.Id == 1);
+
+        // Filter by rating, delivery time & deals
+        var smartFiltered = await svc.GetFoodsAsync(new FoodQueryRequest
+        {
+            MinRating = 4.5,
+            MaxDeliveryMinutes = 30,
+            OnlyDeals = true
+        });
+        smartFiltered.Items.Should().ContainSingle(f => f.Id == 1);
+
+        // Filter vegetarian + max price
+        var vegFiltered = await svc.GetFoodsAsync(new FoodQueryRequest
+        {
+            IsVegetarian = true,
+            MaxPrice = 12
+        });
+        vegFiltered.Items.Should().ContainSingle(f => f.Id == 2);
+
+        // Suggestions match dishes, restaurants, and ingredients
+        var suggestions = await svc.GetSearchSuggestionsAsync("Bò", 8);
+        suggestions.Dishes.Should().ContainSingle(d => d.Id == 1);
+        suggestions.Ingredients.Should().Contain("Bò");
+
+        var restSuggestions = await svc.GetSearchSuggestionsAsync("Green", 8);
+        restSuggestions.Restaurants.Should().ContainSingle(r => r.Id == 2);
     }
 }

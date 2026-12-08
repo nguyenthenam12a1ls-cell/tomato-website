@@ -32,6 +32,20 @@ public sealed class RestaurantService : IRestaurantService
         _auditLogRepository = auditLogRepository;
     }
 
+    private sealed record CollectionDefinition(
+        string Key,
+        string Title,
+        string Subtitle,
+        string Icon);
+
+    private static readonly IReadOnlyList<CollectionDefinition> CuratedCollections =
+    [
+        new("breakfast", "Ăn sáng", "Mở cửa sớm · Phở, bánh mì & điểm tâm nhẹ", "bakery_dining"),
+        new("late-night", "Ăn đêm", "Phục vụ khuya · Món nóng hổi đến tận đêm muộn", "nightlife"),
+        new("healthy", "Healthy", "Thanh đạm · Salad, món chay & ít calo", "eco"),
+        new("fast-food", "Đồ ăn nhanh", "Tiện lợi · Burger, tacos, sandwich giao nhanh", "fastfood")
+    ];
+
     public async Task<IReadOnlyList<RestaurantDto>> GetPublicApprovedAsync(CancellationToken ct = default)
     {
         var items = await _restaurantRepository.FindPublicApprovedOrderedAsync(ct);
@@ -42,6 +56,19 @@ public sealed class RestaurantService : IRestaurantService
     {
         var items = await _restaurantRepository.FindAllOrderedAsync(approvalStatus, ct);
         return items.Select(x => x.Restaurant.ToDto(new RestaurantCountDto(x.FoodsCount, x.OrdersCount))).ToList();
+    }
+
+    public async Task<IReadOnlyList<RestaurantCollectionDto>> GetCollectionsAsync(CancellationToken ct = default)
+    {
+        var restaurants = await _restaurantRepository.FindWithLocationFilterAsync(null, null, onlyApproved: true, ct);
+        return CuratedCollections
+            .Select(def => new RestaurantCollectionDto(
+                def.Key,
+                def.Title,
+                def.Subtitle,
+                def.Icon,
+                restaurants.Count(r => MatchesCollection(r, def.Key))))
+            .ToList();
     }
 
     public async Task<NearbyRestaurantsResponseDto> GetNearbyRestaurantsAsync(NearbyRestaurantsQuery query, CancellationToken ct = default)
@@ -65,6 +92,12 @@ public sealed class RestaurantService : IRestaurantService
             query.District,
             onlyApproved: true,
             ct);
+
+        if (!string.IsNullOrWhiteSpace(query.Collection))
+        {
+            var normalizedKey = query.Collection.Trim().ToLowerInvariant();
+            rawRestaurants = rawRestaurants.Where(r => MatchesCollection(r, normalizedKey)).ToList();
+        }
 
         var enriched = rawRestaurants.Select(rest =>
         {
@@ -116,6 +149,58 @@ public sealed class RestaurantService : IRestaurantService
             FallbackToAll: hasUserCoords && parsedRadius.HasValue && !hasNearby,
             AppliedRadiusKm: parsedRadius,
             UserLocation: hasUserCoords ? new UserLocationPointDto(query.Lat!.Value, query.Lng!.Value) : null);
+    }
+
+    public async Task<RestaurantHighlightsDto> GetRestaurantHighlightsAsync(int restaurantId, CancellationToken ct = default)
+    {
+        if (restaurantId <= 0)
+        {
+            throw new BusinessRuleException("ID nhà hàng không hợp lệ");
+        }
+
+        _ = await _restaurantRepository.FindByIdAsync(restaurantId, ct)
+            ?? throw new EntityNotFoundException("Nhà hàng không tồn tại");
+
+        var rows = await _restaurantRepository.FindFoodsWithStatsByRestaurantIdAsync(restaurantId, ct);
+        var now = DateTime.UtcNow;
+
+        var availableRows = rows
+            .Where(r => r.Food.IsAvailable && r.Food.StockQuantity > 0)
+            .ToList();
+
+        var bestSellers = availableRows
+            .Where(r => r.SoldCount > 0)
+            .OrderByDescending(r => r.SoldCount)
+            .ThenByDescending(r => r.AverageRating)
+            .Take(4)
+            .Select(r => ToPopularDishDto(r, "Bán chạy", now))
+            .ToList();
+
+        var topRated = availableRows
+            .Where(r => r.ReviewCount > 0 && r.AverageRating >= 4.0)
+            .OrderByDescending(r => r.AverageRating)
+            .ThenByDescending(r => r.ReviewCount)
+            .ThenByDescending(r => r.SoldCount)
+            .Take(4)
+            .Select(r => ToPopularDishDto(r, "Đánh giá cao", now))
+            .ToList();
+
+        // Featured prioritizes active Flash Sales, then top-selling / top-rated / signature dishes
+        var featured = availableRows
+            .OrderByDescending(r => r.Food.FlashSales.Any(fs => fs.IsActive && fs.EndsAt > now))
+            .ThenByDescending(r => r.SoldCount)
+            .ThenByDescending(r => r.AverageRating)
+            .ThenByDescending(r => r.Food.Id)
+            .Take(4)
+            .Select(r =>
+            {
+                var hasSale = r.Food.FlashSales.Any(fs => fs.IsActive && fs.EndsAt > now);
+                var tag = hasSale ? "Ưu đãi hot" : r.SoldCount > 0 ? "Được yêu thích" : "Nổi bật";
+                return ToPopularDishDto(r, tag, now);
+            })
+            .ToList();
+
+        return new RestaurantHighlightsDto(restaurantId, bestSellers, topRated, featured);
     }
 
     public async Task<RestaurantDto> GetRestaurantByIdAsync(int id, CancellationToken ct = default)
@@ -397,6 +482,52 @@ public sealed class RestaurantService : IRestaurantService
         }
 
         return await _geoClient.GeocodeAddressAsync(query, ct);
+    }
+
+    private static PopularDishDto ToPopularDishDto(RestaurantFoodStatRow row, string highlightTag, DateTime utcNow) =>
+        new(row.Food.ToFoodDto(utcNow), row.SoldCount, row.AverageRating, row.ReviewCount, highlightTag);
+
+    private static bool MatchesCollection(Restaurant restaurant, string collectionKey)
+    {
+        var tags = JsonArrayHelper.ParseStringList(restaurant.Tags);
+        var hasTag = (string[] keywords) => tags.Any(t =>
+            keywords.Any(k => t.Contains(k, StringComparison.OrdinalIgnoreCase)));
+
+        var catMap = restaurant.CategoryMapping ?? string.Empty;
+        var (openMins, closeMins) = ParseHoursWindow(restaurant.Hours);
+
+        return collectionKey switch
+        {
+            "breakfast" =>
+                hasTag(["ăn sáng", "breakfast", "điểm tâm"]) ||
+                (openMins.HasValue && openMins.Value <= 7 * 60 + 30),
+            "late-night" =>
+                hasTag(["ăn đêm", "late-night", "late night", "khuya"]) ||
+                (closeMins.HasValue && (closeMins.Value >= 23 * 60 || (openMins.HasValue && closeMins.Value < openMins.Value))),
+            "healthy" =>
+                hasTag(["healthy", "món chay", "salad", "clean", "eat clean"]) ||
+                catMap.Contains("Salad", StringComparison.OrdinalIgnoreCase) ||
+                catMap.Contains("Pure Veg", StringComparison.OrdinalIgnoreCase) ||
+                restaurant.Foods.Any(f => f.IsVegetarian || (f.Calories > 0 && f.Calories <= 450)),
+            "fast-food" =>
+                hasTag(["đồ ăn nhanh", "fast-food", "fast food", "burger", "sandwich"]) ||
+                catMap.Contains("Americas", StringComparison.OrdinalIgnoreCase),
+            _ => true
+        };
+    }
+
+    private static (int? OpenMinutes, int? CloseMinutes) ParseHoursWindow(string? hours)
+    {
+        if (string.IsNullOrWhiteSpace(hours)) return (null, null);
+        var parts = hours.Split('-', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2) return (null, null);
+        return (ParseTimeMinutes(parts[0]), ParseTimeMinutes(parts[1]));
+    }
+
+    private static int? ParseTimeMinutes(string value)
+    {
+        if (!TimeSpan.TryParse(value, out var ts)) return null;
+        return (int)ts.TotalMinutes;
     }
 
     private static (string? Eta, string? Fee) EstimateDeliveryFromDistance(double? distanceKm)

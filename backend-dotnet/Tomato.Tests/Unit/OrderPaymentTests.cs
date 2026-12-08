@@ -277,4 +277,58 @@ public sealed class OrderPaymentTests
         await svc.UpdateOrderStatusAsync(302, OrderStatuses.Cancelled, new ActorContext(1, UserRoles.Admin));
         orderRepo.Verify(r => r.UpdateStatusTransitionAsync(302, OrderStatuses.Cancelled, true, It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task PlaceOrder_WithBulkQuantity_ShouldApplyAutomatic5And10PercentTierDiscounts()
+    {
+        var orderRepo = new Mock<IOrderRepository>();
+        var paymentFactory = new Mock<IPaymentClientFactory>();
+        var stripeClient = new Mock<IPaymentClient>();
+
+        orderRepo.Setup(r => r.FindFoodsWithActiveSaleByIdsAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new Food { Id = 1, Name = "Pho Bo", Price = 20.0, IsAvailable = true, StockQuantity = 50, RestaurantId = 1 }]);
+
+        Order? capturedOrder = null;
+        orderRepo.Setup(r => r.CreateOrderAndClearCartAsync(It.IsAny<Order>(), 5, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Order o, int _, int? _, int? _, CancellationToken _) =>
+            {
+                o.Id = 901;
+                capturedOrder = o;
+                return o;
+            });
+
+        orderRepo.Setup(r => r.FindVoucherByCodeAsync("TOMATO5", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Voucher
+            {
+                Id = 2,
+                Code = "TOMATO5",
+                Discount = 5,
+                DiscountType = "fixed",
+                MinOrder = 25,
+                MaxUses = 100,
+                UsedCount = 0,
+                IsActive = true,
+                ExpiresAt = DateTime.UtcNow.AddDays(10)
+            });
+
+        stripeClient.Setup(c => c.InitiatePaymentAsync(It.IsAny<PaymentInitiationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_bulk", "cs_bulk", null, null));
+        paymentFactory.Setup(f => f.GetClient(PaymentMethods.Stripe)).Returns(stripeClient.Object);
+
+        var svc = CreateOrderService(orderRepo, paymentFactory);
+
+        // 3 items -> 5% bulk discount on $60 = $3.00
+        var req3 = SampleRequest("stripe");
+        req3.Items = [new PlaceOrderItemRequest { Id = 1, Name = "Pho Bo", Price = 20.0, Quantity = 3 }];
+        await svc.PlaceOrderAsync(5, req3, "http://localhost:5173", "http://localhost:4000", "127.0.0.1");
+        capturedOrder.Should().NotBeNull();
+        capturedOrder!.DiscountAmount.Should().Be(3.0);
+
+        // 5 items + TOMATO5 ($5) -> 10% of $100 ($10) + $5 = $15.00
+        var req5 = SampleRequest("stripe", voucherCode: "TOMATO5");
+        req5.Items = [new PlaceOrderItemRequest { Id = 1, Name = "Pho Bo", Price = 20.0, Quantity = 5 }];
+        await svc.PlaceOrderAsync(5, req5, "http://localhost:5173", "http://localhost:4000", "127.0.0.1");
+        capturedOrder!.DiscountAmount.Should().Be(15.0);
+        capturedOrder.VoucherCode.Should().Be("TOMATO5");
+    }
 }

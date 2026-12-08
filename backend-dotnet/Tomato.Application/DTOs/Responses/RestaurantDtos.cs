@@ -53,3 +53,23 @@ public sealed record NearbyRestaurantsResponseDto(
     bool FallbackToAll,
     double? AppliedRadiusKm,
     UserLocationPointDto? UserLocation);
+
+public sealed record RestaurantCollectionDto(
+    string Key,
+    string Title,
+    string Subtitle,
+    string Icon,
+    int RestaurantCount);
+
+public sealed record PopularDishDto(
+    FoodDto Food,
+    int SoldCount,
+    double AverageRating,
+    int ReviewCount,
+    string HighlightTag);
+
+public sealed record RestaurantHighlightsDto(
+    int RestaurantId,
+    IReadOnlyList<PopularDishDto> BestSellers,
+    IReadOnlyList<PopularDishDto> TopRated,
+    IReadOnlyList<PopularDishDto> Featured);

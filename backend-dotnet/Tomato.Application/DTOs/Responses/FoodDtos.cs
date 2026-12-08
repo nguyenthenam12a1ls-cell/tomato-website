@@ -30,7 +30,35 @@ public sealed record FoodDto(
     IReadOnlyList<FoodFlashSaleItemDto> FlashSales,
     FoodFlashSaleItemDto? ActiveFlashSale,
     double EffectivePrice,
-    double DiscountPercent);
+    double DiscountPercent,
+    double AverageRating = 0,
+    int ReviewCount = 0,
+    int EstimatedDeliveryMinutes = 30);
+
+public sealed record SearchFoodSuggestionDto(
+    int Id,
+    string Name,
+    string Category,
+    string Image,
+    double EffectivePrice,
+    double DiscountPercent,
+    double AverageRating,
+    string? RestaurantName);
+
+public sealed record SearchRestaurantSuggestionDto(
+    int Id,
+    string Name,
+    string Province,
+    string District,
+    string Image,
+    double Rating,
+    string DeliveryTime);
+
+public sealed record SearchSuggestionsDto(
+    string Query,
+    IReadOnlyList<SearchFoodSuggestionDto> Dishes,
+    IReadOnlyList<SearchRestaurantSuggestionDto> Restaurants,
+    IReadOnlyList<string> Ingredients);
 
 public sealed record FoodListResult(
     IReadOnlyList<FoodDto> Items,

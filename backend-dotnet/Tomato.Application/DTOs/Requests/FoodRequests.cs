@@ -6,6 +6,15 @@ public sealed class FoodQueryRequest
     public string? Search { get; set; }
     public int? Page { get; set; }
     public int? Limit { get; set; }
+    public double? MinRating { get; set; }
+    public double? MinPrice { get; set; }
+    public double? MaxPrice { get; set; }
+    public int? MaxDeliveryMinutes { get; set; }
+    public bool? OnlyDeals { get; set; }
+    public bool? IsVegetarian { get; set; }
+    public int? MaxSpicyLevel { get; set; }
+    public string? DietaryTag { get; set; }
+    public string? SortBy { get; set; }
 }
 
 public sealed class AddFoodRequest

@@ -28,11 +28,26 @@ public sealed class RestaurantController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<RestaurantDto>>.Ok("Lấy danh sách nhà hàng thành công", restaurants));
     }
 
+    [HttpGet("collections")]
+    public async Task<IActionResult> GetCollections(CancellationToken ct)
+    {
+        var collections = await _restaurantService.GetCollectionsAsync(ct);
+        return Ok(ApiResponse<IReadOnlyList<RestaurantCollectionDto>>.Ok("Lấy bộ sưu tập nhà hàng thành công", collections));
+    }
+
     [HttpGet("nearby")]
     public async Task<IActionResult> GetNearbyRestaurants([FromQuery] NearbyRestaurantsQuery query, CancellationToken ct)
     {
         var result = await _restaurantService.GetNearbyRestaurantsAsync(query, ct);
         return Ok(ApiResponse<NearbyRestaurantsResponseDto>.Ok("Tìm kiếm nhà hàng theo khu vực thành công", result));
+    }
+
+    [HttpGet("{id}/highlights")]
+    public async Task<IActionResult> GetRestaurantHighlights(string id, CancellationToken ct)
+    {
+        var parsedId = int.TryParse(id, out var num) ? num : -1;
+        var highlights = await _restaurantService.GetRestaurantHighlightsAsync(parsedId, ct);
+        return Ok(ApiResponse<RestaurantHighlightsDto>.Ok("Lấy món nổi bật của nhà hàng thành công", highlights));
     }
 
     [HttpGet("my-application")]

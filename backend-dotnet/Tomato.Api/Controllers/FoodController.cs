@@ -59,6 +59,13 @@ public sealed class FoodController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<FoodDto>>.Ok("Lấy danh sách món ăn thành công", result.Items));
     }
 
+    [HttpGet("suggestions")]
+    public async Task<IActionResult> GetSuggestions([FromQuery] string? q, [FromQuery] int? limit, CancellationToken ct)
+    {
+        var result = await _foodService.GetSearchSuggestionsAsync(q, limit ?? 8, ct);
+        return Ok(ApiResponse<SearchSuggestionsDto>.Ok("Lấy gợi ý tìm kiếm thành công", result));
+    }
+
     [HttpPost("remove")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     public async Task<IActionResult> RemoveFood([FromBody] RemoveFoodRequest request, CancellationToken ct)

@@ -33,7 +33,48 @@ public static class Phase1Mappings
         category.CreatedAt,
         category.UpdatedAt);
 
-    public static FoodDto ToFoodDto(this Food food, DateTime? utcNow = null)
+    public static int ParseEstimatedDeliveryMinutes(string? deliveryTime, int? restaurantId = null)
+    {
+        if (!string.IsNullOrWhiteSpace(deliveryTime))
+        {
+            var numbers = new List<int>();
+            var current = 0;
+            var inNumber = false;
+            foreach (var ch in deliveryTime)
+            {
+                if (char.IsDigit(ch))
+                {
+                    current = (current * 10) + (ch - '0');
+                    inNumber = true;
+                }
+                else if (inNumber)
+                {
+                    numbers.Add(current);
+                    current = 0;
+                    inNumber = false;
+                }
+            }
+            if (inNumber) numbers.Add(current);
+
+            if (numbers.Count >= 2)
+            {
+                return Math.Clamp((numbers[0] + numbers[1]) / 2, 10, 90);
+            }
+            if (numbers.Count == 1)
+            {
+                return Math.Clamp(numbers[0], 10, 90);
+            }
+        }
+
+        // Deterministic realistic spread across restaurants when DeliveryTime is empty
+        return restaurantId.HasValue ? 20 + (Math.Abs(restaurantId.Value) % 5) * 5 : 30;
+    }
+
+    public static FoodDto ToFoodDto(
+        this Food food,
+        DateTime? utcNow = null,
+        double? averageRatingOverride = null,
+        int reviewCount = 0)
     {
         var now = utcNow ?? DateTime.UtcNow;
         var activeFlashSales = food.FlashSales
@@ -61,6 +102,14 @@ public static class Phase1Mappings
                 food.Restaurant.District,
                 food.Restaurant.IsOpen);
 
+        var rating = averageRatingOverride.HasValue && reviewCount > 0
+            ? Math.Round(averageRatingOverride.Value, 1)
+            : food.Restaurant is { Rating: > 0 }
+                ? Math.Round(food.Restaurant.Rating, 1)
+                : 0;
+
+        var deliveryMinutes = ParseEstimatedDeliveryMinutes(food.Restaurant?.DeliveryTime, food.RestaurantId);
+
         return new FoodDto(
             food.Id,
             food.Name,
@@ -82,7 +131,10 @@ public static class Phase1Mappings
             activeFlashSales,
             activeFlashSale,
             effectivePrice,
-            discountPercent);
+            discountPercent,
+            rating,
+            reviewCount,
+            deliveryMinutes);
     }
 
     public static RestaurantDto ToDto(
