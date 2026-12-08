@@ -10,6 +10,7 @@ using Tomato.Infrastructure.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
 builder.ConfigureTomatoSerilog();
 
 builder.Services.AddApplication();
@@ -46,7 +47,11 @@ if (storage is not null)
         app.UseStaticFiles(new StaticFileOptions
         {
             RequestPath = "/images",
-            FileProvider = providers.Count == 1 ? providers[0] : new CompositeFileProvider(providers)
+            FileProvider = providers.Count == 1 ? providers[0] : new CompositeFileProvider(providers),
+            OnPrepareResponse = ctx =>
+            {
+                ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
+            }
         });
     }
 }
@@ -57,6 +62,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapDefaultEndpoints();
 
 app.Run();
 
