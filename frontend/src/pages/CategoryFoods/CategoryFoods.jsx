@@ -3,8 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CartContext } from '../../Context/CartContext.jsx';
 import { foodApi } from '../../api/foodApi.js';
 import FoodItem from '../../components/FoodItem/FoodItem';
+import SmartFilterBar from '../../components/SmartFilterBar/SmartFilterBar';
 import { Button, EmptyState } from '../../components/ui';
 import { FALLBACK_CATEGORIES, getCategoryEmoji, toCategorySlug } from '../../constants/categories';
+import { applySmartFilters, DEFAULT_SMART_FILTERS } from '../../utils/smartFilters';
 
 const CategoryFoods = () => {
     const { slug } = useParams();
@@ -13,8 +15,7 @@ const CategoryFoods = () => {
 
     const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
     const [searchText, setSearchText] = useState('');
-    const [sortBy, setSortBy] = useState('default');
-    const [quickFilter, setQuickFilter] = useState('all'); // 'all' | 'veg' | 'mild' | 'sale'
+    const [filters, setFilters] = useState(DEFAULT_SMART_FILTERS);
 
     useEffect(() => {
         foodApi
@@ -29,8 +30,7 @@ const CategoryFoods = () => {
 
     useEffect(() => {
         setSearchText('');
-        setQuickFilter('all');
-        setSortBy('default');
+        setFilters({ ...DEFAULT_SMART_FILTERS });
     }, [slug]);
 
     const normalizedSlug = decodeURIComponent(String(slug || '')).trim().toLowerCase();
@@ -52,41 +52,14 @@ const CategoryFoods = () => {
     }, [categories, isAllView, normalizedSlug, slug]);
 
     const filteredFoods = useMemo(() => {
-        const query = searchText.trim().toLowerCase();
-
-        const list = food_list.filter((item) => {
+        const scoped = food_list.filter((item) => {
             if (!isAllView && activeCategory) {
-                const matchSlugOrName =
-                    String(item.category || '').toLowerCase() === activeCategory.name.toLowerCase();
-                if (!matchSlugOrName) return false;
+                return String(item.category || '').toLowerCase() === activeCategory.name.toLowerCase();
             }
-
-            if (quickFilter === 'veg' && !item.isVegetarian) return false;
-            if (quickFilter === 'mild' && Number(item.spicyLevel || 0) > 0) return false;
-            if (quickFilter === 'sale') {
-                const discount = item.discountPercent || item.activeFlashSale?.discountPercent || 0;
-                if (discount <= 0) return false;
-            }
-
-            if (query) {
-                const hay = `${item.name || ''} ${item.description || ''} ${item.restaurant?.name || ''}`.toLowerCase();
-                if (!hay.includes(query)) return false;
-            }
-
             return true;
         });
-
-        if (sortBy === 'price_asc') {
-            return [...list].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
-        }
-        if (sortBy === 'price_desc') {
-            return [...list].sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
-        }
-        if (sortBy === 'calories_asc') {
-            return [...list].sort((a, b) => Number(a.calories || 0) - Number(b.calories || 0));
-        }
-        return list;
-    }, [food_list, isAllView, activeCategory, quickFilter, searchText, sortBy, getEffectivePrice]);
+        return applySmartFilters(scoped, searchText, filters, getEffectivePrice);
+    }, [food_list, isAllView, activeCategory, searchText, filters, getEffectivePrice]);
 
     const titleText = isAllView ? 'Tất cả món ăn thế giới' : activeCategory?.name || 'Danh mục món ăn';
     const emoji = isAllView ? '🌎' : getCategoryEmoji(activeCategory?.name);
@@ -165,55 +138,26 @@ const CategoryFoods = () => {
                     </div>
                 </div>
 
-                {/* Bộ lọc & Sắp xếp trong danh mục */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                    <div className="flex flex-wrap items-center gap-2">
-                        {[
-                            { key: 'all', label: 'Tất cả' },
-                            { key: 'veg', label: '🥦 Món chay' },
-                            { key: 'mild', label: '🌿 Không cay' },
-                            { key: 'sale', label: '⚡ Đang Flash Sale' },
-                        ].map((chip) => (
-                            <button
-                                key={chip.key}
-                                type="button"
-                                onClick={() => setQuickFilter(chip.key)}
-                                className={`px-3.5 py-1.5 rounded-full text-label-sm font-semibold border transition-colors ${
-                                    quickFilter === chip.key
-                                        ? 'bg-primary/10 text-primary border-primary'
-                                        : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant/40 hover:text-on-surface'
-                                }`}
-                            >
-                                {chip.label}
-                            </button>
-                        ))}
+                {/* Tìm kiếm nhanh + Bộ lọc thông minh trong danh mục */}
+                <div className="space-y-3 mb-6">
+                    <div className="relative max-w-md">
+                        <span className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2">
+                            search
+                        </span>
+                        <input
+                            type="text"
+                            value={searchText}
+                            onChange={(e) => setSearchText(e.target.value)}
+                            placeholder="Tìm tên món, nhà hàng hoặc nguyên liệu trong danh mục..."
+                            className="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-outline-variant/60 rounded-xl text-label-md text-on-surface focus:outline-none focus:border-primary"
+                        />
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                        <div className="relative">
-                            <span className="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2">
-                                search
-                            </span>
-                            <input
-                                type="text"
-                                value={searchText}
-                                onChange={(e) => setSearchText(e.target.value)}
-                                placeholder="Tìm món hoặc quốc gia..."
-                                className="pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-xl text-label-md text-on-surface focus:outline-none focus:border-primary w-56"
-                            />
-                        </div>
-
-                        <select
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value)}
-                            className="bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-label-sm font-semibold text-on-surface focus:outline-none focus:border-primary"
-                        >
-                            <option value="default">Sắp xếp: Mặc định</option>
-                            <option value="price_asc">Giá thấp → cao</option>
-                            <option value="price_desc">Giá cao → thấp</option>
-                            <option value="calories_asc">Ít calo nhất</option>
-                        </select>
-                    </div>
+                    <SmartFilterBar
+                        filters={filters}
+                        onChange={setFilters}
+                        onReset={() => setFilters(DEFAULT_SMART_FILTERS)}
+                        resultCount={filteredFoods.length}
+                    />
                 </div>
 
                 {/* Danh sách món ăn */}
@@ -243,7 +187,7 @@ const CategoryFoods = () => {
                                 variant="outline"
                                 onClick={() => {
                                     setSearchText('');
-                                    setQuickFilter('all');
+                                    setFilters(DEFAULT_SMART_FILTERS);
                                 }}
                             >
                                 Đặt lại bộ lọc
@@ -264,6 +208,8 @@ const CategoryFoods = () => {
                                 isAvailable={item.isAvailable}
                                 stockQuantity={item.stockQuantity}
                                 restaurant={item.restaurant}
+                                averageRating={item.averageRating}
+                                estimatedDeliveryMinutes={item.estimatedDeliveryMinutes}
                                 image={item.image}
                             />
                         ))}

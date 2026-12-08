@@ -7,7 +7,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 const PlaceOrder = () => {
-  const { totalAmount, food_list, cartItems, setCartItems, getEffectivePrice } = useContext(CartContext);
+  const { totalAmount, bulkDiscountInfo, food_list, cartItems, setCartItems, getEffectivePrice } = useContext(CartContext);
   const { token, user } = useAuth();
   const navigate = useNavigate();
 
@@ -48,14 +48,16 @@ const PlaceOrder = () => {
   };
 
   const subtotal = totalAmount;
-  const discountAmount = discountPercent > 0
-    ? (subtotal * discountPercent) / 100
+  const bulkDiscountAmount = bulkDiscountInfo?.amount || 0;
+  const voucherDiscountAmount = discountPercent > 0
+    ? Math.round(((subtotal * discountPercent) / 100) * 100) / 100
     : discountAmountState;
+  const discountAmount = Math.min(subtotal, Math.round((bulkDiscountAmount + voucherDiscountAmount) * 100) / 100);
 
   const deliveryFee = subtotal === 0 ? 0 : Number(runtimeConfig.deliveryFeeUSD ?? 2);
   const vatRate = Number(runtimeConfig.vatRate ?? 0.08);
   const vat = subtotal * vatRate;
-  const totalAfterDiscount = subtotal - discountAmount + deliveryFee + vat;
+  const totalAfterDiscount = subtotal === 0 ? 0 : Math.max(0.01, subtotal - discountAmount + deliveryFee + vat);
 
   const placeOrder = async (event) => {
     event.preventDefault();
@@ -102,6 +104,7 @@ const PlaceOrder = () => {
           setCartItems({});
           localStorage.removeItem("discountCode");
           localStorage.removeItem("discountPercent");
+          localStorage.removeItem("activeVoucherCode");
           toast.success("Đặt hàng thành công!");
           navigate('/myorders');
         }
@@ -287,10 +290,16 @@ const PlaceOrder = () => {
                 <span>Phí giao hàng</span>
                 <span>${deliveryFee.toFixed(2)}</span>
               </div>
-              {(discountPercent > 0 || discountAmount > 0) && (
+              {bulkDiscountAmount > 0 && (
                 <div className="flex justify-between text-body-md text-green-600 font-semibold">
-                  <span>Giảm giá {discountPercent > 0 ? `(${discountPercent}%)` : ''}</span>
-                  <span>-${discountAmount.toFixed(2)}</span>
+                  <span>{bulkDiscountInfo.tierLabel} (-{bulkDiscountInfo.percent}%)</span>
+                  <span>-${bulkDiscountAmount.toFixed(2)}</span>
+                </div>
+              )}
+              {voucherDiscountAmount > 0 && (
+                <div className="flex justify-between text-body-md text-green-600 font-semibold">
+                  <span>Voucher {voucherCode ? `(${voucherCode})` : ''} {discountPercent > 0 ? `(-${discountPercent}%)` : ''}</span>
+                  <span>-${voucherDiscountAmount.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex justify-between text-body-md text-on-surface-variant">

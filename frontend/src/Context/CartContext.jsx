@@ -4,7 +4,15 @@ import { toast } from "react-toastify";
 import { AuthContext } from "./AuthContext";
 import { foodApi } from "../api/foodApi";
 import { cartApi } from "../api/cartApi";
+import { voucherApi } from "../api/voucherApi";
 import { ConfirmDialog } from "../components/ui";
+import { getBulkDiscountInfo } from "../utils/promoOffers";
+import {
+    addSearchHistoryTerm,
+    clearSearchHistory,
+    loadSearchHistory,
+    removeSearchHistoryTerm,
+} from "../utils/searchHistory";
 
 export const CartContext = createContext(null);
 
@@ -23,11 +31,34 @@ export const getEffectivePrice = (food) => {
 const CartContextProvider = (props) => {
     const [cartItems, setCartItems] = useState({});
     const [searchTerm, setSearchTerm] = useState("");
+    const [searchHistory, setSearchHistory] = useState(() => loadSearchHistory());
     const [wishlist, setWishlist] = useState([]);
     const [switchPrompt, setSwitchPrompt] = useState(null);
     const [switchingCart, setSwitchingCart] = useState(false);
+    const [claimedVoucherCodes, setClaimedVoucherCodes] = useState(() => {
+        try {
+            const raw = localStorage.getItem("claimedVoucherCodes");
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+    const [activeVoucherCode, setActiveVoucherCode] = useState(
+        () => localStorage.getItem("activeVoucherCode") || ""
+    );
 
     const { token, url } = useContext(AuthContext);
+
+    const { data: vouchers = [] } = useQuery({
+        queryKey: ["activeVouchers", url],
+        queryFn: async () => {
+            const response = await voucherApi.list();
+            return response.data?.data || [];
+        },
+        enabled: !!url,
+        staleTime: 1000 * 60 * 5,
+    });
 
     const {
         data: food_list = [],
@@ -139,6 +170,42 @@ const CartContextProvider = (props) => {
         return Number(amount.toFixed(2));
     }, [cartItems, food_list]);
 
+    const totalCartQuantity = useMemo(() => {
+        let totalQty = 0;
+        for (const item in cartItems) {
+            if (cartItems[item] > 0) {
+                totalQty += Number(cartItems[item]) || 0;
+            }
+        }
+        return totalQty;
+    }, [cartItems]);
+
+    const bulkDiscountInfo = useMemo(
+        () => getBulkDiscountInfo(totalCartQuantity, totalAmount),
+        [totalCartQuantity, totalAmount]
+    );
+
+    const claimVoucher = useCallback((code) => {
+        const normalized = String(code || "").trim().toUpperCase();
+        if (!normalized) return;
+        setClaimedVoucherCodes((prev) => {
+            if (prev.includes(normalized)) return prev;
+            const next = [...prev, normalized];
+            try {
+                localStorage.setItem("claimedVoucherCodes", JSON.stringify(next));
+            } catch {
+                // Ignore storage quota errors
+            }
+            return next;
+        });
+        setActiveVoucherCode(normalized);
+        try {
+            localStorage.setItem("activeVoucherCode", normalized);
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, []);
+
     const loadCartData = async () => {
         try {
             const response = await cartApi.getCart();
@@ -169,7 +236,19 @@ const CartContextProvider = (props) => {
         }
     }, [token, url]);
 
-    const toggleWishlist = async (foodId) => {
+    const recordSearchHistory = useCallback((term) => {
+        setSearchHistory(addSearchHistoryTerm(term));
+    }, []);
+
+    const removeSearchHistory = useCallback((term) => {
+        setSearchHistory(removeSearchHistoryTerm(term));
+    }, []);
+
+    const clearAllSearchHistory = useCallback(() => {
+        setSearchHistory(clearSearchHistory());
+    }, []);
+
+    const toggleWishlist = useCallback(async (foodId) => {
         if (!token) return;
         try {
             await cartApi.toggleWishlist(foodId);
@@ -181,9 +260,9 @@ const CartContextProvider = (props) => {
         } catch (e) {
             console.error("Lỗi toggle wishlist", e);
         }
-    };
+    }, [token]);
 
-    const contextValue = {
+    const contextValue = useMemo(() => ({
         food_list,
         isFoodListLoading,
         isFoodListError,
@@ -192,14 +271,48 @@ const CartContextProvider = (props) => {
         addToCart,
         removeFromCart,
         totalAmount,
+        totalCartQuantity,
+        bulkDiscountInfo,
+        vouchers,
+        claimedVoucherCodes,
+        activeVoucherCode,
+        setActiveVoucherCode,
+        claimVoucher,
         getEffectivePrice,
         activeRestaurant,
         searchTerm,
         setSearchTerm,
+        searchHistory,
+        recordSearchHistory,
+        removeSearchHistory,
+        clearAllSearchHistory,
         url,
         wishlist,
         toggleWishlist,
-    };
+    }), [
+        food_list,
+        isFoodListLoading,
+        isFoodListError,
+        cartItems,
+        addToCart,
+        removeFromCart,
+        totalAmount,
+        totalCartQuantity,
+        bulkDiscountInfo,
+        vouchers,
+        claimedVoucherCodes,
+        activeVoucherCode,
+        claimVoucher,
+        activeRestaurant,
+        searchTerm,
+        searchHistory,
+        recordSearchHistory,
+        removeSearchHistory,
+        clearAllSearchHistory,
+        url,
+        wishlist,
+        toggleWishlist,
+    ]);
 
     return (
         <CartContext.Provider value={contextValue}>

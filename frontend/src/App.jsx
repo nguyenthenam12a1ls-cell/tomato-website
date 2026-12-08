@@ -30,6 +30,7 @@ const Faq = lazy(() => import('./pages/Faq/Faq'));
 const Contact = lazy(() => import('./pages/Contact/Contact'));
 const PartnerApply = lazy(() => import('./pages/PartnerApply/PartnerApply'));
 const CategoryFoods = lazy(() => import('./pages/CategoryFoods/CategoryFoods'));
+const Search = lazy(() => import('./pages/Search/Search'));
 
 const LoadingFallback = () => (
   <div className='verify' style={{minHeight: '60vh'}}>
@@ -82,6 +83,7 @@ const App = () => {
             <Route path='/contact' element={<Contact />} />
             <Route path='/partner-apply' element={<PartnerApply />} />
             <Route path='/category/:slug' element={<CategoryFoods />} />
+            <Route path='/search' element={<Search />} />
           </Routes>
         </Suspense>
       </ErrorBoundary>

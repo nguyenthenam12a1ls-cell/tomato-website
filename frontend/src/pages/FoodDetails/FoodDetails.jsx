@@ -5,13 +5,15 @@ import { useAuth } from '../../Context/AuthContext';
 import { foodApi } from '../../api/foodApi';
 import { toast } from 'react-toastify';
 import { Badge, Button, EmptyState } from '../../components/ui';
+import FoodReviewsSection from '../../components/FoodReviewsSection/FoodReviewsSection';
+import { getBulkDiscountInfo, getDishScatteredVoucher } from '../../utils/promoOffers';
 
 const SPICY_LABELS = ['Không cay', 'Cay ít', 'Cay vừa', 'Siêu cay'];
 
 const FoodDetails = () => {
     const { foodId } = useParams();
     const navigate = useNavigate();
-    const { food_list, isFoodListLoading, addToCart, getEffectivePrice } = useContext(CartContext);
+    const { food_list, isFoodListLoading, addToCart, getEffectivePrice, vouchers, claimedVoucherCodes, claimVoucher } = useContext(CartContext);
     const { url, token } = useAuth();
 
     const [quantity, setQuantity] = useState(1);
@@ -37,7 +39,10 @@ const FoodDetails = () => {
 
     const submitReview = async (e) => {
         e.preventDefault();
-        if (!token) return toast.warning("Vui lòng đăng nhập để đánh giá");
+        if (!token) {
+            toast.warning("Vui lòng đăng nhập để đánh giá");
+            return false;
+        }
         try {
             const actualId = food._id || food.id;
             const res = await foodApi.addReview({
@@ -50,9 +55,12 @@ const FoodDetails = () => {
                 toast.success("Đánh giá thành công!");
                 setComment("");
                 fetchReviews(actualId);
+                return true;
             }
+            return false;
         } catch (error) {
             toast.error(error.response?.data?.message || "Lỗi khi đánh giá");
+            return false;
         }
     };
 
@@ -101,6 +109,9 @@ const FoodDetails = () => {
 
     const dietaryTags = Array.isArray(food.dietaryTags) ? food.dietaryTags : [];
     const allergens = Array.isArray(food.allergens) ? food.allergens : [];
+    const dishOffer = getDishScatteredVoucher({ id: actualId, price: unitPrice }, vouchers);
+    const qtyBulkInfo = getBulkDiscountInfo(quantity, unitPrice * quantity);
+    const isOfferClaimed = dishOffer ? claimedVoucherCodes.includes(dishOffer.code) : false;
 
     const handleAddToCart = async () => {
         if (outOfStock) return;
@@ -129,7 +140,7 @@ const FoodDetails = () => {
             </div>
 
             <div className="bg-surface-container-lowest rounded-2xl w-full overflow-hidden flex flex-col md:flex-row relative shadow-sm border border-outline-variant/40">
-                <div className="w-full md:w-1/2 relative bg-surface-container min-h-[320px] md:min-h-[540px]">
+                <div className="w-full md:w-1/2 relative bg-surface-container min-h-[320px] md:min-h-[420px]">
                     <div
                         className={`w-full h-full bg-cover bg-center absolute inset-0 ${outOfStock ? 'grayscale-[45%]' : ''}`}
                         style={{ backgroundImage: `url(${url}/images/${food.image})` }}
@@ -142,8 +153,8 @@ const FoodDetails = () => {
                     </div>
                 </div>
 
-                <div className="w-full md:w-1/2 flex flex-col h-full bg-surface-container-lowest">
-                    <div className="flex-1 p-stack-lg custom-scrollbar">
+                <div className="w-full md:w-1/2 flex flex-col justify-between bg-surface-container-lowest">
+                    <div className="flex-1 p-6 md:p-8">
                         <div className="mb-stack-lg">
                             {food.restaurant && (
                                 <button
@@ -164,7 +175,13 @@ const FoodDetails = () => {
                                     <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                                     <span className="font-label-md text-label-md ml-1">{averageRating}</span>
                                 </div>
-                                <span className="text-on-surface-variant font-body-md text-label-md">({reviews.length} đánh giá)</span>
+                                <button
+                                    type="button"
+                                    onClick={() => document.getElementById('food-reviews')?.scrollIntoView({ behavior: 'smooth' })}
+                                    className="text-on-surface-variant hover:text-primary font-body-md text-label-md underline-offset-2 hover:underline transition-colors"
+                                >
+                                    ({reviews.length} đánh giá)
+                                </button>
                                 {outOfStock ? (
                                     <Badge variant="error">Tạm hết hàng</Badge>
                                 ) : (
@@ -197,55 +214,62 @@ const FoodDetails = () => {
                                     <span className="text-on-surface-variant line-through text-lg">${Number(food.price).toFixed(2)}</span>
                                 )}
                             </div>
-                        </div>
 
-                        <div className="h-px bg-outline-variant w-full mb-stack-lg opacity-50"></div>
-
-                        <section className="mt-4">
-                            <h3 className="font-headline-md text-[18px] md:text-body-lg text-on-tertiary-fixed mb-stack-sm font-bold">Đánh giá khách hàng</h3>
-
-                            <form onSubmit={submitReview} className="mb-6 p-4 bg-surface-container-low rounded-xl border border-outline-variant/30">
-                                <div className="flex gap-2 mb-2">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                        <span
-                                            key={star}
-                                            onClick={() => setRating(star)}
-                                            className={`material-symbols-outlined cursor-pointer text-[24px] ${star <= rating ? 'text-[#ffc107]' : 'text-outline-variant'}`}
-                                            style={{ fontVariationSettings: star <= rating ? "'FILL' 1" : "'FILL' 0" }}
-                                        >star</span>
-                                    ))}
-                                </div>
-                                <textarea
-                                    value={comment}
-                                    onChange={(e) => setComment(e.target.value)}
-                                    className="w-full rounded-xl border border-outline-variant bg-surface-container-lowest p-3 outline-none focus:border-primary"
-                                    placeholder="Để lại bình luận của bạn (chỉ dành cho khách đã mua món này)..."
-                                    required
-                                ></textarea>
-                                <Button type="submit" size="sm" className="mt-2">Gửi đánh giá</Button>
-                            </form>
-
-                            <div className="space-y-4">
-                                {reviews.map((rv, idx) => (
-                                    <div key={rv.id || idx} className="flex gap-4 p-4 border-b border-outline-variant/30">
-                                        <div className="w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center font-bold text-on-surface-variant overflow-hidden shrink-0">
-                                            {rv.user?.avatar ? <img src={url + "/images/" + rv.user.avatar} className="w-full h-full object-cover" alt="" /> : rv.user?.name?.[0]}
-                                        </div>
-                                        <div>
-                                            <h4 className="font-bold text-label-md">{rv.user?.name || "Khách hàng"}</h4>
-                                            <div className="flex text-[#ffc107] text-[14px]">
-                                                {Array(rv.rating).fill('★').join('')}{Array(5 - rv.rating).fill('☆').join('')}
+                            {/* Dish-attached voucher & bulk quantity incentives */}
+                            <div className="mt-4 space-y-2.5">
+                                {dishOffer && !outOfStock && (
+                                    <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-300/80 flex flex-wrap items-center justify-between gap-3">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
+                                                <span className="material-symbols-outlined text-[16px]">confirmation_number</span>
+                                                <span>Ưu đãi riêng cho món cao cấp: {dishOffer.code} ({dishOffer.discountText})</span>
                                             </div>
-                                            <p className="text-body-md text-on-surface mt-1">{rv.comment}</p>
+                                            <p className="text-[11px] text-amber-800/90 mt-0.5">{dishOffer.hintText}</p>
                                         </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                claimVoucher(dishOffer.code);
+                                                toast.success(`Đã lưu mã ${dishOffer.code}! Sẽ tự gợi ý khi vào Giỏ hàng.`);
+                                            }}
+                                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 ${
+                                                isOfferClaimed
+                                                    ? 'bg-emerald-600 text-white'
+                                                    : 'bg-amber-600 text-white hover:bg-amber-700'
+                                            }`}
+                                        >
+                                            {isOfferClaimed ? '✓ Đã lưu mã' : 'Săn mã ngay'}
+                                        </button>
                                     </div>
-                                ))}
-                                {reviews.length === 0 && <p className="text-on-surface-variant text-sm italic">Chưa có đánh giá nào. Hãy là người đầu tiên!</p>}
+                                )}
+
+                                <div
+                                    className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                                        qtyBulkInfo.percent > 0
+                                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                            : 'bg-surface-container-low border-outline-variant/40 text-on-surface-variant'
+                                    }`}
+                                >
+                                    <span className="material-symbols-outlined text-[18px] text-primary shrink-0">
+                                        local_mall
+                                    </span>
+                                    {qtyBulkInfo.percent > 0 ? (
+                                        <span>
+                                            <strong>{qtyBulkInfo.tierLabel}:</strong> giảm ngay{' '}
+                                            <strong className="text-emerald-700">{qtyBulkInfo.percent}% (-${qtyBulkInfo.amount.toFixed(2)})</strong>{' '}
+                                            khi thêm {quantity} phần vào giỏ!
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            Mua từ <strong>3 phần</strong> giảm tự động <strong>5%</strong> · Từ <strong>5 phần</strong> giảm <strong>10%</strong> tại Giỏ hàng.
+                                        </span>
+                                    )}
+                                </div>
                             </div>
-                        </section>
+                        </div>
                     </div>
 
-                    <div className="p-stack-lg bg-surface-container-lowest border-t border-outline-variant/40 flex items-center gap-stack-md">
+                    <div className="p-6 md:p-8 bg-surface-container-lowest border-t border-outline-variant/40 flex items-center gap-stack-md">
                         <div className="flex items-center bg-surface-container rounded-full px-2 py-1 h-12 border border-outline-variant/50">
                             <button
                                 type="button"
@@ -278,6 +302,18 @@ const FoodDetails = () => {
                     </div>
                 </div>
             </div>
+
+            <FoodReviewsSection
+                food={food}
+                reviews={reviews}
+                averageRating={averageRating}
+                url={url}
+                rating={rating}
+                setRating={setRating}
+                comment={comment}
+                setComment={setComment}
+                onSubmitReview={submitReview}
+            />
         </main>
     );
 };

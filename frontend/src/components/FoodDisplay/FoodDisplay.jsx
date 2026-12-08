@@ -1,50 +1,39 @@
 import React, { useContext, useMemo, useState, useEffect } from 'react';
 import { CartContext } from '../../Context/CartContext.jsx';
 import FoodItem from '../FoodItem/FoodItem';
+import SmartFilterBar from '../SmartFilterBar/SmartFilterBar';
 import { Button, EmptyState } from '../ui';
+import { applySmartFilters, DEFAULT_SMART_FILTERS } from '../../utils/smartFilters';
 
 const PAGE_SIZE = 10;
 
 const FoodDisplay = ({ category, excludeId = null }) => {
     const { food_list, searchTerm, isFoodListLoading, getEffectivePrice } = useContext(CartContext);
-    const [sortBy, setSortBy] = useState('default');
+    const [filters, setFilters] = useState(DEFAULT_SMART_FILTERS);
     const [page, setPage] = useState(1);
 
     const normalizedSearch = searchTerm.trim().toLowerCase();
 
     useEffect(() => {
         setPage(1);
-    }, [category, normalizedSearch, sortBy]);
+    }, [category, normalizedSearch, filters]);
 
     const filteredFoodList = useMemo(() => {
-        const list = food_list.filter((item) => {
+        const scoped = food_list.filter((item) => {
             const matchesCategory = category === "All" || category === item.category;
             const matchesExclude = item.id !== excludeId;
-            const matchesSearch =
-                !normalizedSearch ||
-                item.name?.toLowerCase().includes(normalizedSearch) ||
-                item.description?.toLowerCase().includes(normalizedSearch) ||
-                item.category?.toLowerCase().includes(normalizedSearch) ||
-                item.restaurant?.name?.toLowerCase().includes(normalizedSearch);
-
-            return matchesCategory && matchesExclude && matchesSearch;
+            return matchesCategory && matchesExclude;
         });
 
-        if (sortBy === 'price_asc') {
-            return [...list].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
-        }
-        if (sortBy === 'price_desc') {
-            return [...list].sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
-        }
-        return list;
-    }, [food_list, category, excludeId, normalizedSearch, sortBy, getEffectivePrice]);
+        return applySmartFilters(scoped, normalizedSearch, filters, getEffectivePrice);
+    }, [food_list, category, excludeId, normalizedSearch, filters, getEffectivePrice]);
 
     const totalPages = Math.max(1, Math.ceil(filteredFoodList.length / PAGE_SIZE));
     const paginatedFoods = filteredFoodList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     return (
-        <section className="max-w-container-max mx-auto px-4 md:px-margin-desktop py-stack-lg" id="food-display">
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-stack-md">
+        <section className="max-w-container-max mx-auto px-4 md:px-margin-desktop py-stack-lg space-y-5" id="food-display">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className="text-headline-md font-headline-md font-bold text-on-surface">
                     {normalizedSearch
                         ? `Kết quả phù hợp (${filteredFoodList.length})`
@@ -52,20 +41,14 @@ const FoodDisplay = ({ category, excludeId = null }) => {
                             ? "Đang hot hôm nay"
                             : `Danh mục: ${category} (${filteredFoodList.length})`}
                 </h2>
-
-                <div className="flex items-center gap-2">
-                    <span className="text-label-sm text-on-surface-variant">Sắp xếp:</span>
-                    <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
-                        className="bg-surface-container-lowest border border-outline-variant rounded-xl px-3 py-2 text-label-sm font-semibold text-on-surface focus:outline-none focus:border-primary"
-                    >
-                        <option value="default">Mặc định</option>
-                        <option value="price_asc">Giá thấp → cao</option>
-                        <option value="price_desc">Giá cao → thấp</option>
-                    </select>
-                </div>
             </div>
+
+            <SmartFilterBar
+                filters={filters}
+                onChange={setFilters}
+                onReset={() => setFilters(DEFAULT_SMART_FILTERS)}
+                resultCount={filteredFoodList.length}
+            />
 
             {isFoodListLoading ? (
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-4 md:gap-gutter">
@@ -105,6 +88,8 @@ const FoodDisplay = ({ category, excludeId = null }) => {
                                 isAvailable={item.isAvailable}
                                 stockQuantity={item.stockQuantity}
                                 restaurant={item.restaurant}
+                                averageRating={item.averageRating}
+                                estimatedDeliveryMinutes={item.estimatedDeliveryMinutes}
                                 image={item.image}
                             />
                         ))}

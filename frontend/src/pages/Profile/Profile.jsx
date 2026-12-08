@@ -137,6 +137,7 @@ const Profile = () => {
             <img
                 src={getAvatarSrc(user.avatar)}
                 alt="Avatar"
+                referrerPolicy="no-referrer"
                 className="w-full h-full object-cover rounded-full"
                 onError={() => setAvatarLoadError(true)}
             />

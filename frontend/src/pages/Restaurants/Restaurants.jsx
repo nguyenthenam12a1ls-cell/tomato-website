@@ -1,9 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../Context/AuthContext';
 import { restaurantApi } from '../../api/restaurantApi';
+import RestaurantCollections from '../../components/RestaurantCollections/RestaurantCollections';
+import { RESTAURANT_COLLECTION_THEMES } from '../../constants/restaurantCollections';
 import { Badge, Button, EmptyState } from '../../components/ui';
 
 const PROVINCE_OPTIONS = [
@@ -36,8 +38,10 @@ const readSavedLocation = () => {
 
 const Restaurants = () => {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { url } = useAuth();
 
+    const selectedCollection = searchParams.get("collection") || "";
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedProvince, setSelectedProvince] = useState("");
     const [selectedRadius, setSelectedRadius] = useState("10");
@@ -48,8 +52,15 @@ const Restaurants = () => {
     const [userCoords, setUserCoords] = useState(readSavedLocation);
     const [locating, setLocating] = useState(false);
 
+    const handleSelectCollection = (collectionKey) => {
+        const next = new URLSearchParams(searchParams);
+        if (collectionKey) next.set("collection", collectionKey);
+        else next.delete("collection");
+        setSearchParams(next, { replace: true });
+    };
+
     const { data: nearbyResult, isLoading } = useQuery({
-        queryKey: ['restaurantsNearby', userCoords?.lat, userCoords?.lng, selectedRadius, selectedProvince],
+        queryKey: ['restaurantsNearby', userCoords?.lat, userCoords?.lng, selectedRadius, selectedProvince, selectedCollection],
         queryFn: async () => {
             const params = {};
             if (userCoords?.lat && userCoords?.lng) {
@@ -59,6 +70,9 @@ const Restaurants = () => {
             }
             if (selectedProvince) {
                 params.province = selectedProvince;
+            }
+            if (selectedCollection) {
+                params.collection = selectedCollection;
             }
             const res = await restaurantApi.getNearby(params);
             return res.data.data;
@@ -101,7 +115,7 @@ const Restaurants = () => {
 
     useEffect(() => {
         setPage(1);
-    }, [searchTerm, selectedProvince, selectedRadius, selectedCategory, onlyOpen, sortBy]);
+    }, [searchTerm, selectedProvince, selectedRadius, selectedCategory, selectedCollection, onlyOpen, sortBy]);
 
     const filteredRestaurants = useMemo(() => {
         const rawList = nearbyResult?.restaurants || [];
@@ -168,6 +182,30 @@ const Restaurants = () => {
                             />
                         </div>
                     </div>
+
+                    <RestaurantCollections
+                        selectedCollection={selectedCollection}
+                        onSelect={handleSelectCollection}
+                    />
+
+                    {selectedCollection && RESTAURANT_COLLECTION_THEMES[selectedCollection] && (
+                        <div className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 bg-primary/5 border border-primary/20 text-sm">
+                            <span className="text-on-surface">
+                                Đang lọc theo bộ sưu tập:{" "}
+                                <strong className="text-primary">
+                                    {RESTAURANT_COLLECTION_THEMES[selectedCollection].title}
+                                </strong>{" "}
+                                ({filteredRestaurants.length} nhà hàng)
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => handleSelectCollection("")}
+                                className="text-xs font-bold text-primary hover:underline"
+                            >
+                                Bỏ lọc ×
+                            </button>
+                        </div>
+                    )}
 
                     <div className="bg-surface-container-lowest border border-outline-variant/40 rounded-2xl p-4 flex flex-wrap items-center gap-3 shadow-sm">
                         <Button

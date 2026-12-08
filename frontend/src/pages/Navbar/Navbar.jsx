@@ -3,12 +3,13 @@ import { assets } from '../../assets/assets';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CartContext } from '../../Context/CartContext';
 import { useAuth } from '../../Context/AuthContext';
+import SearchBarAutocomplete from '../../components/SearchBarAutocomplete/SearchBarAutocomplete';
 
 const Navbar = ({ setShowLogin }) => {
     const [showProfile, setShowProfile] = useState(false);
     const [avatarLoadError, setAvatarLoadError] = useState(false);
 
-    const { cartItems, totalAmount, searchTerm, setSearchTerm } = useContext(CartContext);
+    const { cartItems, totalAmount, setSearchTerm } = useContext(CartContext);
     const { token, logout, user, url, isUserLoading, isUserError } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -57,14 +58,6 @@ const Navbar = ({ setShowLogin }) => {
 
     const displayAvatar = avatarLoadError ? assets.profile_icon : getAvatarSrc(user?.avatar);
 
-    const handleSearchChange = (e) => {
-        const value = e.target.value;
-        setSearchTerm(value);
-        if (location.pathname !== '/') {
-            navigate('/');
-        }
-    };
-
     const navLinkClass = (path) =>
         `text-label-md font-label-md transition-opacity py-1 ${location.pathname === path ? 'text-primary border-b-2 border-primary' : 'text-on-primary hover:opacity-80'}`;
 
@@ -87,26 +80,17 @@ const Navbar = ({ setShowLogin }) => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <div className="relative hidden lg:block">
-                        <input
-                            className="bg-surface-container-low border-none rounded-full py-2 pl-4 pr-9 w-64 text-label-md focus:ring-2 focus:ring-primary text-on-surface placeholder:text-on-surface-variant/70"
-                            placeholder="Tìm kiếm món ăn..."
-                            type="text"
-                            value={searchTerm}
-                            onChange={handleSearchChange}
-                        />
-                        {searchTerm && (
-                            <button
-                                type="button"
-                                onClick={() => setSearchTerm('')}
-                                aria-label="Xóa tìm kiếm"
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
-                            >
-                                <span className="material-symbols-outlined text-[18px]">close</span>
-                            </button>
-                        )}
-                    </div>
+                <div className="flex items-center gap-3 md:gap-4">
+                    <SearchBarAutocomplete className="hidden lg:block w-72" />
+
+                    <button
+                        type="button"
+                        onClick={() => navigate('/search')}
+                        aria-label="Tìm kiếm và lọc món ăn"
+                        className="lg:hidden text-on-primary hover:opacity-80 transition-opacity p-1"
+                    >
+                        <span className="material-symbols-outlined text-[24px]">search</span>
+                    </button>
 
                     <div className="relative cursor-pointer" onClick={() => navigate('/cart')}>
                         <span className="material-symbols-outlined text-primary hover:opacity-80 transition-opacity text-[28px]" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_cart</span>
@@ -126,14 +110,15 @@ const Navbar = ({ setShowLogin }) => {
                                     className="w-full h-full object-cover"
                                     src={displayAvatar}
                                     alt="Avatar"
+                                    referrerPolicy="no-referrer"
                                     onError={() => setAvatarLoadError(true)}
                                 />
                             </div>
                             {showProfile && (
-                                <div className="absolute right-0 mt-3 w-56 bg-surface rounded-xl shadow-xl border border-outline-variant/20 overflow-hidden flex flex-col z-50">
+                                <div className="absolute right-0 mt-3 w-72 bg-surface rounded-xl shadow-xl border border-outline-variant/20 overflow-hidden flex flex-col z-50">
                                     <div className="p-4 bg-surface-container-low flex items-center gap-3">
                                         <div className="w-12 h-12 rounded-full overflow-hidden bg-outline-variant shrink-0">
-                                            <img src={displayAvatar} alt="Profile" className="w-full h-full object-cover" onError={() => setAvatarLoadError(true)} />
+                                            <img src={displayAvatar} alt="Profile" referrerPolicy="no-referrer" className="w-full h-full object-cover" onError={() => setAvatarLoadError(true)} />
                                         </div>
                                         <div className="overflow-hidden">
                                             <h3 className="text-label-md font-bold text-on-surface truncate">
@@ -180,6 +165,7 @@ const Navbar = ({ setShowLogin }) => {
                         </div>
                         <div className="flex flex-col gap-6">
                             <Link to='/' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/')}>Khám phá</Link>
+                            <Link to='/search' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/search')}>Tìm kiếm &amp; Lọc món</Link>
                             <Link to='/restaurants' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/restaurants')}>Nhà hàng</Link>
                             <Link to='/myorders' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/myorders')}>Đơn hàng</Link>
                             <Link to='/vouchers' onClick={() => setMenuOpen(false)} className={mobileLinkClass('/vouchers')}>Khuyến mãi</Link>

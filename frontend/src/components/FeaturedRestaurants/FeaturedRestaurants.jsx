@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../Context/AuthContext';
 import { restaurantApi } from '../../api/restaurantApi';
+import RestaurantCollections from '../RestaurantCollections/RestaurantCollections';
 
 const readSavedLocation = () => {
     try {
@@ -56,6 +57,11 @@ const FeaturedRestaurants = () => {
                 <button onClick={() => navigate('/restaurants')} className="text-primary hover:underline text-label-md font-bold">Xem tất cả</button>
             </div>
 
+            <RestaurantCollections
+                compact
+                onSelect={(key) => navigate(`/restaurants?collection=${encodeURIComponent(key)}`)}
+            />
+
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-gutter">
                 {isLoading ? (
                     [1, 2, 3, 4].map((n) => (
@@ -75,8 +81,8 @@ const FeaturedRestaurants = () => {
                             className="bg-surface rounded-2xl overflow-hidden shadow-md card-hover group cursor-pointer border border-outline-variant/30 flex flex-col"
                         >
                             <div className="h-36 relative overflow-hidden">
-                                <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={getImageUrl(rest.image)} alt={rest.name} loading="lazy" />
-                                {rest.isOpen && <div className="absolute top-3 right-3 bg-green-500 text-white px-2 py-1 rounded-lg text-label-sm font-bold shadow-sm backdrop-blur-sm bg-opacity-90">Mở cửa</div>}
+                                <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" src={getImageUrl(rest.image)} alt={rest.name} loading="lazy" decoding="async" />
+                                {rest.isOpen && <div className="absolute top-3 right-3 bg-green-500/95 text-white px-2 py-1 rounded-lg text-label-sm font-bold shadow-sm">Mở cửa</div>}
                                 {rest.distanceKm !== null && rest.distanceKm !== undefined ? (
                                     <div className="absolute top-3 left-3 bg-black/65 text-white px-2 py-1 rounded-lg text-[11px] font-bold shadow-sm">
                                         {rest.distanceKm} km

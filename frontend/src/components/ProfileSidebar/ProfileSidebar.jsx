@@ -37,6 +37,7 @@ const ProfileSidebar = () => {
                                 className="w-full h-full rounded-full object-cover"
                                 src={avatarSrc}
                                 alt={user?.name || 'Avatar'}
+                                referrerPolicy="no-referrer"
                                 onError={() => setAvatarError(true)}
                             />
                         ) : assets.profile_icon ? (

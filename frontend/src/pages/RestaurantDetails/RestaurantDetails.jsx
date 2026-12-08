@@ -4,16 +4,24 @@ import { CartContext } from '../../Context/CartContext';
 import { useAuth } from '../../Context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { restaurantApi } from '../../api/restaurantApi';
+import PopularDishes from '../../components/PopularDishes/PopularDishes';
+import StickyMenuNav from '../../components/StickyMenuNav/StickyMenuNav';
 import { Badge, Button, EmptyState } from '../../components/ui';
+import { getDishScatteredVoucher } from '../../utils/promoOffers';
+
+const toSectionId = (category) =>
+    `section-cat-${String(category || 'other')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')}`;
 
 const RestaurantDetails = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const { url } = useAuth();
-    const { food_list, cartItems, addToCart, removeFromCart, totalAmount, getEffectivePrice } = useContext(CartContext);
+    const { food_list, cartItems, addToCart, removeFromCart, totalAmount, getEffectivePrice, vouchers } = useContext(CartContext);
 
     const [menuSearch, setMenuSearch] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("All");
 
     const { data: restaurant, isLoading, isError } = useQuery({
         queryKey: ['restaurant', id],
@@ -23,27 +31,70 @@ const RestaurantDetails = () => {
         }
     });
 
+    const { data: highlights, isLoading: isHighlightsLoading } = useQuery({
+        queryKey: ['restaurantHighlights', id],
+        enabled: Boolean(id),
+        queryFn: async () => {
+            const res = await restaurantApi.getHighlights(id);
+            return res.data.data;
+        }
+    });
+
     const baseRestaurantFoods = useMemo(() => {
         if (!food_list || !restaurant) return [];
         return food_list.filter((item) => item.restaurantId === restaurant.id);
     }, [food_list, restaurant]);
 
-    const menuCategories = useMemo(() => {
-        const cats = new Set(baseRestaurantFoods.map((f) => f.category).filter(Boolean));
-        return ["All", ...Array.from(cats)];
-    }, [baseRestaurantFoods]);
-
     const restaurantFoods = useMemo(() => {
         const q = menuSearch.trim().toLowerCase();
         return baseRestaurantFoods.filter((item) => {
-            const matchCat = selectedCategory === "All" || item.category === selectedCategory;
-            const matchSearch =
-                !q ||
+            if (!q) return true;
+            return (
                 item.name?.toLowerCase().includes(q) ||
-                item.description?.toLowerCase().includes(q);
-            return matchCat && matchSearch;
+                item.description?.toLowerCase().includes(q) ||
+                item.category?.toLowerCase().includes(q)
+            );
         });
-    }, [baseRestaurantFoods, selectedCategory, menuSearch]);
+    }, [baseRestaurantFoods, menuSearch]);
+
+    const groupedCategories = useMemo(() => {
+        const map = new Map();
+        for (const food of restaurantFoods) {
+            const cat = food.category || "Khác";
+            if (!map.has(cat)) map.set(cat, []);
+            map.get(cat).push(food);
+        }
+        return Array.from(map.entries()).map(([category, foods]) => ({
+            id: toSectionId(category),
+            category,
+            foods,
+        }));
+    }, [restaurantFoods]);
+
+    const hasPopularSection = useMemo(() => {
+        if (menuSearch.trim().length > 0) return false;
+        const h = highlights;
+        return Boolean(
+            (h?.bestSellers?.length || 0) +
+            (h?.topRated?.length || 0) +
+            (h?.featured?.length || 0) > 0
+        );
+    }, [highlights, menuSearch]);
+
+    const navSections = useMemo(() => {
+        const list = [];
+        if (hasPopularSection) {
+            list.push({ id: "section-popular", label: "Món nổi bật", icon: "local_fire_department" });
+        }
+        for (const group of groupedCategories) {
+            list.push({
+                id: group.id,
+                label: group.category,
+                count: group.foods.length,
+            });
+        }
+        return list;
+    }, [hasPopularSection, groupedCategories]);
 
     const activeCartItems = useMemo(() => {
         if (!food_list || !cartItems) return [];
@@ -128,7 +179,7 @@ const RestaurantDetails = () => {
             </section>
 
             <div className="max-w-container-max mx-auto px-4 md:px-margin-desktop py-8 flex flex-col md:flex-row gap-gutter items-start">
-                <div className="flex-grow w-full md:w-2/3 space-y-5">
+                <div className="flex-grow w-full md:w-2/3 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <h2 className="font-headline-md text-headline-md font-bold flex items-center gap-2">
                             Thực đơn của quán ({restaurantFoods.length})
@@ -145,96 +196,113 @@ const RestaurantDetails = () => {
                         </div>
                     </div>
 
-                    {menuCategories.length > 1 && (
-                        <div className="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">
-                            {menuCategories.map((cat) => (
-                                <button
-                                    key={cat}
-                                    type="button"
-                                    onClick={() => setSelectedCategory(cat)}
-                                    className={`px-4 py-1.5 rounded-full text-label-sm font-bold whitespace-nowrap border transition-colors ${
-                                        selectedCategory === cat
-                                            ? 'bg-primary text-on-primary border-primary'
-                                            : 'bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:bg-surface-container-low'
-                                    }`}
-                                >
-                                    {cat === "All" ? "Tất cả" : cat}
-                                </button>
-                            ))}
-                        </div>
+                    <StickyMenuNav sections={navSections} />
+
+                    {!menuSearch.trim() && (
+                        <PopularDishes
+                            highlights={highlights}
+                            isLoading={isHighlightsLoading}
+                            url={url}
+                            cartItems={cartItems}
+                            addToCart={addToCart}
+                            removeFromCart={removeFromCart}
+                            getEffectivePrice={getEffectivePrice}
+                        />
                     )}
 
-                    {restaurantFoods.length === 0 ? (
+                    {groupedCategories.length === 0 ? (
                         <EmptyState
                             icon="restaurant_menu"
                             title="Không có món ăn phù hợp"
-                            description="Thử chọn danh mục khác hoặc xóa từ khóa tìm kiếm."
+                            description="Thử xóa từ khóa tìm kiếm để xem lại toàn bộ thực đơn."
                         />
                     ) : (
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
-                            {restaurantFoods.map((food) => {
-                                const foodId = food.id || food._id;
-                                const qty = cartItems[foodId] || 0;
-                                const unitPrice = getEffectivePrice(food);
-                                const hasDiscount = unitPrice < Number(food.price);
-                                const outOfStock = food.isAvailable === false || Number(food.stockQuantity ?? 100) <= 0;
+                        <div className="space-y-8">
+                            {groupedCategories.map((group) => (
+                                <section key={group.id} id={group.id} className="scroll-mt-36 space-y-3">
+                                    <div className="flex items-center justify-between border-b border-outline-variant/40 pb-2">
+                                        <h3 className="font-headline-md text-[19px] font-bold text-on-surface">
+                                            {group.category}
+                                        </h3>
+                                        <span className="text-xs font-bold text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full">
+                                            {group.foods.length} món
+                                        </span>
+                                    </div>
 
-                                return (
-                                    <div key={foodId} className={`bg-surface-container-lowest p-4 rounded-2xl flex gap-4 shadow-sm hover:shadow-md transition-shadow border border-outline-variant/40 group ${outOfStock ? 'opacity-70' : ''}`}>
-                                        <div
-                                            className="w-24 h-24 md:w-28 md:h-28 rounded-xl overflow-hidden shrink-0 bg-surface-container-low cursor-pointer relative"
-                                            onClick={() => navigate(`/food/${foodId}`)}
-                                        >
-                                            <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={`${url}/images/${food.image}`} alt={food.name} />
-                                            {hasDiscount && (
-                                                <span className="absolute top-1.5 left-1.5 bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                                                    -{food.discountPercent}%
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="flex flex-col justify-between flex-grow">
-                                            <div>
-                                                <div className="flex justify-between items-start gap-2 mb-1">
-                                                    <h3 className="font-bold text-[16px] group-hover:text-primary transition-colors cursor-pointer" onClick={() => navigate(`/food/${foodId}`)}>{food.name}</h3>
-                                                    <div className="text-right shrink-0">
-                                                        <span className="text-primary font-bold">${unitPrice.toFixed(2)}</span>
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+                                        {group.foods.map((food) => {
+                                            const foodId = food.id || food._id;
+                                            const qty = cartItems[foodId] || 0;
+                                            const unitPrice = getEffectivePrice(food);
+                                            const hasDiscount = unitPrice < Number(food.price);
+                                            const outOfStock = food.isAvailable === false || Number(food.stockQuantity ?? 100) <= 0;
+                                            const dishOffer = getDishScatteredVoucher({ id: foodId, price: unitPrice }, vouchers);
+
+                                            return (
+                                                <div key={foodId} className={`bg-surface-container-lowest p-4 rounded-2xl flex gap-4 shadow-sm hover:shadow-md transition-shadow border border-outline-variant/40 group ${outOfStock ? 'opacity-70' : ''}`}>
+                                                    <div
+                                                        className="w-24 h-24 md:w-28 md:h-28 rounded-xl overflow-hidden shrink-0 bg-surface-container-low cursor-pointer relative"
+                                                        onClick={() => navigate(`/food/${foodId}`)}
+                                                    >
+                                                        <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={`${url}/images/${food.image}`} alt={food.name} />
                                                         {hasDiscount && (
-                                                            <span className="block text-[11px] text-on-surface-variant line-through">${Number(food.price).toFixed(2)}</span>
+                                                            <span className="absolute top-1.5 left-1.5 bg-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                                                -{food.discountPercent}%
+                                                            </span>
                                                         )}
                                                     </div>
-                                                </div>
-                                                <p className="text-on-surface-variant text-[12px] line-clamp-2">{food.description}</p>
-                                            </div>
-
-                                            <div className="flex items-center justify-between mt-2">
-                                                {outOfStock ? (
-                                                    <Badge variant="error">Hết hàng</Badge>
-                                                ) : (
-                                                    <span className="text-[11px] text-on-surface-variant">{food.category}</span>
-                                                )}
-
-                                                {!outOfStock && (
-                                                    qty === 0 ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => addToCart(foodId)}
-                                                            className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center hover:opacity-90 transition-opacity shadow-sm"
-                                                        >
-                                                            <span className="material-symbols-outlined text-[18px]">add</span>
-                                                        </button>
-                                                    ) : (
-                                                        <div className="flex items-center gap-2 bg-primary-fixed text-on-primary-fixed-variant rounded-full px-2 py-1 shadow-sm">
-                                                            <button type="button" onClick={() => removeFromCart(foodId)} className="w-6 h-6 flex items-center justify-center font-bold text-lg hover:bg-black/5 rounded-full">-</button>
-                                                            <span className="font-bold text-sm min-w-[12px] text-center">{qty}</span>
-                                                            <button type="button" onClick={() => addToCart(foodId)} className="w-6 h-6 flex items-center justify-center font-bold text-lg hover:bg-black/5 rounded-full">+</button>
+                                                    <div className="flex flex-col justify-between flex-grow">
+                                                        <div>
+                                                            <div className="flex justify-between items-start gap-2 mb-1">
+                                                                <h4 className="font-bold text-[16px] group-hover:text-primary transition-colors cursor-pointer" onClick={() => navigate(`/food/${foodId}`)}>{food.name}</h4>
+                                                                <div className="text-right shrink-0">
+                                                                    <span className="text-primary font-bold">${unitPrice.toFixed(2)}</span>
+                                                                    {hasDiscount && (
+                                                                        <span className="block text-[11px] text-on-surface-variant line-through">${Number(food.price).toFixed(2)}</span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                            <p className="text-on-surface-variant text-[12px] line-clamp-2">{food.description}</p>
+                                                            {dishOffer && !outOfStock && (
+                                                                <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                                                                    <span className="material-symbols-outlined text-[13px]">confirmation_number</span>
+                                                                    {dishOffer.badgeText}
+                                                                </span>
+                                                            )}
                                                         </div>
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
+
+                                                        <div className="flex items-center justify-between mt-2">
+                                                            {outOfStock ? (
+                                                                <Badge variant="error">Hết hàng</Badge>
+                                                            ) : (
+                                                                <span className="text-[11px] text-on-surface-variant">{food.category}</span>
+                                                            )}
+
+                                                            {!outOfStock && (
+                                                                qty === 0 ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => addToCart(foodId)}
+                                                                        className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center hover:opacity-90 transition-opacity shadow-sm"
+                                                                    >
+                                                                        <span className="material-symbols-outlined text-[18px]">add</span>
+                                                                    </button>
+                                                                ) : (
+                                                                    <div className="flex items-center gap-2 bg-primary-fixed text-on-primary-fixed-variant rounded-full px-2 py-1 shadow-sm">
+                                                                        <button type="button" onClick={() => removeFromCart(foodId)} className="w-6 h-6 flex items-center justify-center font-bold text-lg hover:bg-black/5 rounded-full">-</button>
+                                                                        <span className="font-bold text-sm min-w-[12px] text-center">{qty}</span>
+                                                                        <button type="button" onClick={() => addToCart(foodId)} className="w-6 h-6 flex items-center justify-center font-bold text-lg hover:bg-black/5 rounded-full">+</button>
+                                                                    </div>
+                                                                )
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                );
-                            })}
+                                </section>
+                            ))}
                         </div>
                     )}
                 </div>

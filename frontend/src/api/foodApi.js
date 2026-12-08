@@ -2,6 +2,9 @@ import axiosClient from "./axiosClient";
 
 export const foodApi = {
     list: () => axiosClient.get("/api/food/list"),
+    searchFoods: (params) => axiosClient.get("/api/food/list", { params }),
+    getSuggestions: (q, limit = 8) =>
+        axiosClient.get("/api/food/suggestions", { params: { q, limit } }),
     getReviews: (foodId) => axiosClient.get(`/api/review/food/${foodId}`),
     addReview: (data) => axiosClient.post("/api/review/add", data),
     getRecommendations: () => axiosClient.get("/api/recommendations"),

@@ -1,11 +1,12 @@
-import React, { useContext } from 'react';
+import React, { memo, useContext } from 'react';
 import { assets } from '../../assets/assets.js';
 import { CartContext } from '../../Context/CartContext.jsx';
 import { useAuth } from '../../Context/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { getDishScatteredVoucher } from '../../utils/promoOffers.js';
 
-const FoodItem = ({
+const FoodItem = memo(({
     id,
     name,
     price,
@@ -14,16 +15,19 @@ const FoodItem = ({
     isAvailable = true,
     stockQuantity = 100,
     restaurant = null,
+    averageRating = 0,
+    estimatedDeliveryMinutes = 0,
     description,
     image,
 }) => {
-    const { cartItems, addToCart, removeFromCart, wishlist, toggleWishlist } = useContext(CartContext);
+    const { cartItems, addToCart, removeFromCart, wishlist, toggleWishlist, vouchers } = useContext(CartContext);
     const { url, token } = useAuth();
     const navigate = useNavigate();
 
     const finalPrice = effectivePrice !== undefined && effectivePrice !== null ? Number(effectivePrice) : Number(price);
     const hasDiscount = discountPercent > 0 && finalPrice < Number(price);
     const outOfStock = isAvailable === false || Number(stockQuantity) <= 0;
+    const dishOffer = getDishScatteredVoucher({ id, price: finalPrice }, vouchers);
 
     return (
         <div className={`bg-surface-container-lowest rounded-2xl overflow-hidden shadow-sm card-hover flex flex-col group cursor-pointer border border-outline-variant/40 relative ${outOfStock ? 'opacity-80' : ''}`}>
@@ -36,6 +40,7 @@ const FoodItem = ({
                     src={url + "/images/" + image}
                     alt={name}
                     loading="lazy"
+                    decoding="async"
                 />
 
                 {hasDiscount && (
@@ -60,7 +65,7 @@ const FoodItem = ({
                         if (!token) return toast.warning("Vui lòng đăng nhập để lưu món yêu thích!");
                         toggleWishlist(id);
                     }}
-                    className="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center shadow-md hover:scale-110 transition-transform"
+                    className="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/95 flex items-center justify-center shadow-md hover:scale-110 transition-transform"
                 >
                     <span
                         className={`material-symbols-outlined text-[18px] ${wishlist.includes(id) ? 'text-primary' : 'text-on-surface-variant'}`}
@@ -101,7 +106,28 @@ const FoodItem = ({
                     <img src={assets.rating_starts} alt="rating" className="h-3 shrink-0 mt-1" />
                 </div>
                 {restaurant?.name && (
-                    <p className="text-[11px] font-semibold text-secondary line-clamp-1 mb-1">{restaurant.name}</p>
+                    <p className="text-[11px] font-semibold text-secondary line-clamp-1 mb-0.5">{restaurant.name}</p>
+                )}
+                {(averageRating > 0 || estimatedDeliveryMinutes > 0) && (
+                    <div className="flex items-center gap-2 text-[11px] text-on-surface-variant mb-1">
+                        {averageRating > 0 && (
+                            <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700">
+                                <span
+                                    className="material-symbols-outlined text-[13px] text-[#f59e0b]"
+                                    style={{ fontVariationSettings: "'FILL' 1" }}
+                                >
+                                    star
+                                </span>
+                                {Number(averageRating).toFixed(1)}
+                            </span>
+                        )}
+                        {estimatedDeliveryMinutes > 0 && (
+                            <span className="inline-flex items-center gap-0.5">
+                                <span className="material-symbols-outlined text-[12px]">schedule</span>
+                                ~{estimatedDeliveryMinutes}p
+                            </span>
+                        )}
+                    </div>
                 )}
                 <p className="text-on-surface-variant text-label-sm line-clamp-2 mb-3 flex-grow">{description}</p>
                 <div className="flex items-baseline gap-2">
@@ -110,9 +136,17 @@ const FoodItem = ({
                         <span className="text-on-surface-variant line-through text-xs">${Number(price).toFixed(2)}</span>
                     )}
                 </div>
+                {dishOffer && !outOfStock && (
+                    <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md w-fit max-w-full truncate">
+                        <span className="material-symbols-outlined text-[13px] shrink-0">confirmation_number</span>
+                        <span className="truncate">{dishOffer.badgeText}</span>
+                    </div>
+                )}
             </div>
         </div>
     );
-};
+});
+
+FoodItem.displayName = 'FoodItem';
 
 export default FoodItem;
