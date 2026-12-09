@@ -6,6 +6,7 @@ COPY Tomato.Domain/Tomato.Domain.csproj Tomato.Domain/
 COPY Tomato.Application/Tomato.Application.csproj Tomato.Application/
 COPY Tomato.Infrastructure/Tomato.Infrastructure.csproj Tomato.Infrastructure/
 COPY Tomato.Api/Tomato.Api.csproj Tomato.Api/
+COPY Tomato.ServiceDefaults/Tomato.ServiceDefaults.csproj Tomato.ServiceDefaults/
 COPY Tomato.Tests/Tomato.Tests.csproj Tomato.Tests/
 RUN dotnet restore Tomato.Api/Tomato.Api.csproj
 
