@@ -17,7 +17,10 @@ public sealed class WishlistController : ControllerBase
 {
     private readonly IWishlistService _wishlistService;
 
-    public WishlistController(IWishlistService wishlistService) => _wishlistService = wishlistService;
+    public WishlistController(IWishlistService wishlistService)
+    {
+        _wishlistService = wishlistService;
+    }
 
     [HttpPost("toggle")]
     public async Task<IActionResult> ToggleWishlist([FromBody] ToggleWishlistRequest request, CancellationToken ct)

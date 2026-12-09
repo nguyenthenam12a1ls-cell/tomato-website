@@ -32,15 +32,7 @@ public sealed class OrderService : IOrderService
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly ICacheService? _cache;
 
-    public OrderService(
-        IOrderRepository orderRepository,
-        IPaymentClientFactory paymentClientFactory,
-        IVnPaySignatureVerifier vnPayVerifier,
-        IStripeWebhookParser stripeWebhookParser,
-        IEmailClient emailClient,
-        IRuntimeSettingReader settingReader,
-        IAuditLogRepository auditLogRepository,
-        ICacheService? cache = null)
+    public OrderService(IOrderRepository orderRepository, IPaymentClientFactory paymentClientFactory, IVnPaySignatureVerifier vnPayVerifier, IStripeWebhookParser stripeWebhookParser, IEmailClient emailClient, IRuntimeSettingReader settingReader, IAuditLogRepository auditLogRepository, ICacheService? cache = null)
     {
         _orderRepository = orderRepository;
         _paymentClientFactory = paymentClientFactory;
@@ -52,13 +44,7 @@ public sealed class OrderService : IOrderService
         _cache = cache;
     }
 
-    public async Task<PlaceOrderOutcome> PlaceOrderAsync(
-        int userId,
-        PlaceOrderRequest request,
-        string frontendBaseUrl,
-        string apiBaseUrl,
-        string clientIp,
-        CancellationToken ct = default)
+    public async Task<PlaceOrderOutcome> PlaceOrderAsync(int userId, PlaceOrderRequest request, string frontendBaseUrl, string apiBaseUrl, string clientIp, CancellationToken ct = default)
     {
         if (userId <= 0 || double.IsNaN(request.Amount) || request.Items.Count == 0)
         {
@@ -220,8 +206,7 @@ public sealed class OrderService : IOrderService
                     i.Price,
                     i.Quantity))
                 .ToList();
-
-            paymentResult = await paymentClient.InitiatePaymentAsync(new PaymentInitiationRequest(
+            var paymentInitiationRequest = new PaymentInitiationRequest(
                 newOrder.Id,
                 amountUsd,
                 finalAmount,
@@ -233,7 +218,9 @@ public sealed class OrderService : IOrderService
                 apiBaseUrl,
                 clientIp,
                 voucherCode,
-                lineItems), ct);
+                lineItems);
+
+            paymentResult = await paymentClient.InitiatePaymentAsync(paymentInitiationRequest, ct);
         }
         catch
         {
@@ -314,7 +301,10 @@ public sealed class OrderService : IOrderService
         }
 
         await _orderRepository.DeleteUnpaidAndRestoreStockAsync(orderId, ct);
-        if (_cache is not null) await _cache.RemoveAsync(CacheKeys.FoodsAll, ct);
+        if (_cache is not null)
+        {
+            await _cache.RemoveAsync(CacheKeys.FoodsAll, ct);
+        }
         return false;
     }
 
@@ -358,7 +348,10 @@ public sealed class OrderService : IOrderService
             string.Equals(existing.PaymentMethod, PaymentMethods.VnPay, StringComparison.OrdinalIgnoreCase))
         {
             await _orderRepository.DeleteUnpaidAndRestoreStockAsync(orderId, ct);
-            if (_cache is not null) await _cache.RemoveAsync(CacheKeys.FoodsAll, ct);
+            if (_cache is not null)
+            {
+                await _cache.RemoveAsync(CacheKeys.FoodsAll, ct);
+            }
         }
         return false;
     }
@@ -551,7 +544,8 @@ public sealed class OrderService : IOrderService
             var start = new DateTime(targetYear, month, 1, 0, 0, 0, DateTimeKind.Utc);
             var end = start.AddMonths(1).AddSeconds(-1);
             var revenue = await _orderRepository.GetRevenueSumInRangeAsync(start, end, ct);
-            points.Add(new MonthlyRevenuePointDto($"Tháng {month}", revenue));
+            var monthlyRevenuePointDto = new MonthlyRevenuePointDto($"Tháng {month}", revenue);
+            points.Add(monthlyRevenuePointDto);
         }
 
         return points;
@@ -602,8 +596,7 @@ public sealed class OrderService : IOrderService
 
         string[] labels = ["Th 1", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7", "Th 8", "Th 9", "Th 10", "Th 11", "Th 12"];
         var points = Enumerable.Range(1, 12).Select(m => grouped.GetValueOrDefault(m, 0)).ToList();
-
-        return new YearlyRevenueResponseDto(new ChartDataDto(labels, [
+        var chartDataDto = new ChartDataDto(labels, [
             new ChartDatasetDto(
                 $"Doanh thu năm {year}",
                 points,
@@ -611,7 +604,9 @@ public sealed class OrderService : IOrderService
                 "rgb(75, 192, 192)",
                 1,
                 0.4)
-        ]));
+        ]);
+
+        return new YearlyRevenueResponseDto(chartDataDto);
     }
 
     public async Task<int> CleanupExpiredUnpaidOnlineOrdersAsync(TimeSpan maxAge, CancellationToken ct = default)
@@ -631,9 +626,7 @@ public sealed class OrderService : IOrderService
         return cleaned;
     }
 
-    private async Task<(List<(int? Id, string Name, double BasePrice, double Price, int Quantity, string OptionsSummary, string OptionsJson)> Items, double Subtotal, int? RestaurantId)> ResolveAndPriceItemsAsync(
-        IReadOnlyList<PlaceOrderItemRequest> requestedItems,
-        CancellationToken ct)
+    private async Task<(List<(int? Id, string Name, double BasePrice, double Price, int Quantity, string OptionsSummary, string OptionsJson)> Items, double Subtotal, int? RestaurantId)> ResolveAndPriceItemsAsync(IReadOnlyList<PlaceOrderItemRequest> requestedItems, CancellationToken ct)
     {
         var itemIds = requestedItems.Where(i => i.Id.HasValue && i.Id.Value > 0).Select(i => i.Id!.Value).Distinct().ToList();
         if (itemIds.Count == 0)
@@ -699,14 +692,7 @@ public sealed class OrderService : IOrderService
         return (resolved, subtotal, singleRestaurantId);
     }
 
-    private async Task<PlaceOrderOutcome> HandleDeduplicatedOrderAsync(
-        Order existingOrder,
-        int userId,
-        IPaymentClient paymentClient,
-        string frontendBaseUrl,
-        string apiBaseUrl,
-        string clientIp,
-        CancellationToken ct)
+    private async Task<PlaceOrderOutcome> HandleDeduplicatedOrderAsync(Order existingOrder, int userId, IPaymentClient paymentClient, string frontendBaseUrl, string apiBaseUrl, string clientIp, CancellationToken ct)
     {
         if (existingOrder.UserId != userId)
         {
@@ -717,9 +703,10 @@ public sealed class OrderService : IOrderService
 
         if (existingOrder.Payment || string.Equals(existingOrder.PaymentMethod, PaymentMethods.Cod, StringComparison.OrdinalIgnoreCase))
         {
+            var placeOrderPaymentPayload = new PlaceOrderPaymentPayload(OrderId: existingOrder.Id);
             return new PlaceOrderOutcome(
                 "Đặt hàng thành công! Vui lòng thanh toán khi nhận hàng.",
-                new PlaceOrderPaymentPayload(OrderId: existingOrder.Id),
+                placeOrderPaymentPayload,
                 Deduplicated: true);
         }
 
@@ -730,9 +717,10 @@ public sealed class OrderService : IOrderService
             var reusableUrl = await paymentClient.TryGetReusableCheckoutUrlAsync(existingOrder.PaymentTransactionId, ct);
             if (!string.IsNullOrWhiteSpace(reusableUrl))
             {
+                var placeOrderPaymentPayload = new PlaceOrderPaymentPayload(SessionUrl: reusableUrl, Amount: amountUsd, Currency: "USD");
                 return new PlaceOrderOutcome(
                     "Tạo link thanh toán thành công",
-                    new PlaceOrderPaymentPayload(SessionUrl: reusableUrl, Amount: amountUsd, Currency: "USD"),
+                    placeOrderPaymentPayload,
                     Deduplicated: true);
             }
         }
@@ -740,8 +728,7 @@ public sealed class OrderService : IOrderService
         var lineItems = existingOrder.Items
             .Select(i => new PaymentLineItemDto(i.FoodName, i.FoodPrice, i.Quantity))
             .ToList();
-
-        var paymentResult = await paymentClient.InitiatePaymentAsync(new PaymentInitiationRequest(
+        var paymentInitiationRequest = new PaymentInitiationRequest(
             existingOrder.Id,
             amountUsd,
             existingOrder.Amount,
@@ -753,7 +740,9 @@ public sealed class OrderService : IOrderService
             apiBaseUrl,
             clientIp,
             existingOrder.VoucherCode,
-            lineItems), ct);
+            lineItems);
+
+        var paymentResult = await paymentClient.InitiatePaymentAsync(paymentInitiationRequest, ct);
 
         if (!string.IsNullOrWhiteSpace(paymentResult.SessionId))
         {
@@ -763,44 +752,52 @@ public sealed class OrderService : IOrderService
         return BuildPlaceOrderOutcome(existingOrder, amountUsd, paymentResult, deduplicated: true);
     }
 
-    private static PlaceOrderOutcome BuildPlaceOrderOutcome(
-        Order order,
-        double amountUsd,
-        PaymentInitiationResult paymentResult,
-        bool deduplicated)
+    private static PlaceOrderOutcome BuildPlaceOrderOutcome(Order order, double amountUsd, PaymentInitiationResult paymentResult, bool deduplicated)
     {
         if (string.Equals(paymentResult.Method, PaymentMethods.Stripe, StringComparison.OrdinalIgnoreCase))
         {
+            var placeOrderPaymentPayload = new PlaceOrderPaymentPayload(SessionUrl: paymentResult.PaymentUrl, Amount: amountUsd, Currency: "USD");
             return new PlaceOrderOutcome(
                 "Tạo link thanh toán thành công",
-                new PlaceOrderPaymentPayload(SessionUrl: paymentResult.PaymentUrl, Amount: amountUsd, Currency: "USD"),
+                placeOrderPaymentPayload,
                 deduplicated);
         }
 
         if (string.Equals(paymentResult.Method, PaymentMethods.VnPay, StringComparison.OrdinalIgnoreCase))
         {
+            var placeOrderPaymentPayload = new PlaceOrderPaymentPayload(SessionUrl: paymentResult.PaymentUrl, Amount: paymentResult.AmountVnd, Currency: "VND");
             return new PlaceOrderOutcome(
                 "Tạo link thanh toán thành công",
-                new PlaceOrderPaymentPayload(SessionUrl: paymentResult.PaymentUrl, Amount: paymentResult.AmountVnd, Currency: "VND"),
+                placeOrderPaymentPayload,
                 deduplicated);
         }
+        var placeOrderPaymentPayload2 = new PlaceOrderPaymentPayload(OrderId: order.Id);
 
         return new PlaceOrderOutcome(
             "Đặt hàng thành công! Vui lòng thanh toán khi nhận hàng.",
-            new PlaceOrderPaymentPayload(OrderId: order.Id),
+            placeOrderPaymentPayload2,
             deduplicated);
     }
 
     public static int GetBulkDiscountPercent(int totalQuantity)
     {
-        if (totalQuantity >= 5) return 10;
-        if (totalQuantity >= 3) return 5;
+        if (totalQuantity >= 5)
+        {
+            return 10;
+        }
+        if (totalQuantity >= 3)
+        {
+            return 5;
+        }
         return 0;
     }
 
     private async Task SendOrderConfirmationSafeAsync(Order order, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(order.Email)) return;
+        if (string.IsNullOrWhiteSpace(order.Email))
+        {
+            return;
+        }
         try
         {
             await _emailClient.SendOrderConfirmationEmailAsync(

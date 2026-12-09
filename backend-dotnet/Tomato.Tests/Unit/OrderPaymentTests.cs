@@ -17,16 +17,12 @@ namespace Tomato.Tests.Unit;
 
 public sealed class OrderPaymentTests
 {
-    private static OrderService CreateOrderService(
-        Mock<IOrderRepository> orderRepo,
-        Mock<IPaymentClientFactory> paymentFactory,
-        Mock<IEmailClient>? email = null,
-        Mock<IVnPaySignatureVerifier>? vnpVerifier = null,
-        Mock<IStripeWebhookParser>? stripeWebhook = null)
+    private static OrderService CreateOrderService(Mock<IOrderRepository> orderRepo, Mock<IPaymentClientFactory> paymentFactory, Mock<IEmailClient>? email = null, Mock<IVnPaySignatureVerifier>? vnpVerifier = null, Mock<IStripeWebhookParser>? stripeWebhook = null)
     {
         var settings = new Mock<IRuntimeSettingReader>();
+        var orderRuntimeSettings = new OrderRuntimeSettings(2.0, 0.08, false);
         settings.Setup(s => s.GetOrderRuntimeSettingsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new OrderRuntimeSettings(2.0, 0.08, false));
+            .ReturnsAsync(orderRuntimeSettings);
 
         var audit = new Mock<IAuditLogRepository>();
         email ??= new Mock<IEmailClient>();
@@ -43,8 +39,9 @@ public sealed class OrderPaymentTests
             audit.Object);
     }
 
-    private static PlaceOrderRequest SampleRequest(string method = "stripe", string? idempotencyKey = null, string? voucherCode = null) =>
-        new()
+    private static PlaceOrderRequest SampleRequest(string method = "stripe", string? idempotencyKey = null, string? voucherCode = null)
+    {
+        return new()
         {
             PaymentMethod = method,
             Amount = 25.0,
@@ -64,6 +61,7 @@ public sealed class OrderPaymentTests
             },
             Items = [new PlaceOrderItemRequest { Id = 1, Name = "Pho Bo", Price = 10.0, Quantity = 2 }]
         };
+    }
 
     [Fact]
     public async Task PlaceOrder_WhenPaymentInitiationFails_ShouldAutoRollbackUnpaidOrder()
@@ -101,9 +99,7 @@ public sealed class OrderPaymentTests
         var orderRepo = new Mock<IOrderRepository>();
         var paymentFactory = new Mock<IPaymentClientFactory>();
         var stripeClient = new Mock<IPaymentClient>();
-
-        orderRepo.Setup(r => r.FindByIdempotencyKeyAsync("idem-123", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order
+        var order = new Order
             {
                 Id = 88,
                 UserId = 5,
@@ -113,7 +109,10 @@ public sealed class OrderPaymentTests
                 OriginalAmount = 23.6,
                 Amount = 23.6,
                 Currency = "usd"
-            });
+            };
+
+        orderRepo.Setup(r => r.FindByIdempotencyKeyAsync("idem-123", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(order);
 
         stripeClient.Setup(c => c.TryGetReusableCheckoutUrlAsync("cs_test_open_999", It.IsAny<CancellationToken>()))
             .ReturnsAsync("https://checkout.stripe.com/pay/cs_test_open_999");
@@ -133,7 +132,8 @@ public sealed class OrderPaymentTests
     {
         var orderRepo = new Mock<IOrderRepository>();
         var paymentFactory = new Mock<IPaymentClientFactory>();
-        paymentFactory.Setup(f => f.GetClient("cod")).Returns(new CodPaymentClient());
+        var codPaymentClient = new CodPaymentClient();
+        paymentFactory.Setup(f => f.GetClient("cod")).Returns(codPaymentClient);
 
         orderRepo.Setup(r => r.FindFoodsWithActiveSaleByIdsAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([
@@ -142,7 +142,8 @@ public sealed class OrderPaymentTests
             ]);
 
         var req = SampleRequest("cod");
-        req.Items.Add(new PlaceOrderItemRequest { Id = 2, Name = "B", Price = 10, Quantity = 1 });
+        var placeOrderItemRequest = new PlaceOrderItemRequest { Id = 2, Name = "B", Price = 10, Quantity = 1 };
+        req.Items.Add(placeOrderItemRequest);
 
         var svc = CreateOrderService(orderRepo, paymentFactory);
         await FluentActions.Invoking(() => svc.PlaceOrderAsync(1, req, "http://localhost:5173", "http://localhost:4000", "127.0.0.1"))
@@ -163,8 +164,9 @@ public sealed class OrderPaymentTests
             .Build();
 
         var client = new VnPayPaymentClient(config);
-        var res = await client.InitiatePaymentAsync(new PaymentInitiationRequest(
-            42, 10.0, 250000, 2.0, 0.8, 0, "vnd", "http://localhost:5173", "http://localhost:4000", "127.0.0.1", null, []));
+        var paymentInitiationRequest = new PaymentInitiationRequest(
+            42, 10.0, 250000, 2.0, 0.8, 0, "vnd", "http://localhost:5173", "http://localhost:4000", "127.0.0.1", null, []);
+        var res = await client.InitiatePaymentAsync(paymentInitiationRequest);
 
         res.AmountVnd.Should().Be(250000);
         res.PaymentUrl.Should().StartWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?");
@@ -212,13 +214,16 @@ public sealed class OrderPaymentTests
     {
         var orderRepo = new Mock<IOrderRepository>();
         var paymentFactory = new Mock<IPaymentClientFactory>();
+        var order = new Order { Id = 101, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.VnPay };
 
         orderRepo.Setup(r => r.FindByIdAsync(101, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 101, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.VnPay });
+            .ReturnsAsync(order);
+        var order2 = new Order { Id = 102, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.Cod };
         orderRepo.Setup(r => r.FindByIdAsync(102, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 102, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.Cod });
+            .ReturnsAsync(order2);
+        var order3 = new Order { Id = 103, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.Stripe, PaymentTransactionId = null };
         orderRepo.Setup(r => r.FindByIdAsync(103, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 103, UserId = 5, Payment = false, PaymentMethod = PaymentMethods.Stripe, PaymentTransactionId = null });
+            .ReturnsAsync(order3);
 
         var svc = CreateOrderService(orderRepo, paymentFactory);
 
@@ -259,11 +264,13 @@ public sealed class OrderPaymentTests
     {
         var orderRepo = new Mock<IOrderRepository>();
         var paymentFactory = new Mock<IPaymentClientFactory>();
+        var order = new Order { Id = 301, Status = OrderStatuses.Cancelled };
 
         orderRepo.Setup(r => r.FindByIdAsync(301, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 301, Status = OrderStatuses.Cancelled });
+            .ReturnsAsync(order);
+        var order2 = new Order { Id = 302, Status = OrderStatuses.Processing };
         orderRepo.Setup(r => r.FindByIdAsync(302, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 302, Status = OrderStatuses.Processing });
+            .ReturnsAsync(order2);
         orderRepo.Setup(r => r.UpdateStatusTransitionAsync(302, OrderStatuses.Cancelled, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
@@ -273,8 +280,9 @@ public sealed class OrderPaymentTests
             .Should().ThrowAsync<BusinessRuleException>();
         await FluentActions.Invoking(() => svc.UpdateOrderStatusAsync(301, OrderStatuses.Delivered, new ActorContext(1, UserRoles.Admin)))
             .Should().ThrowAsync<BusinessRuleException>();
+        var actorContext = new ActorContext(1, UserRoles.Admin);
 
-        await svc.UpdateOrderStatusAsync(302, OrderStatuses.Cancelled, new ActorContext(1, UserRoles.Admin));
+        await svc.UpdateOrderStatusAsync(302, OrderStatuses.Cancelled, actorContext);
         orderRepo.Verify(r => r.UpdateStatusTransitionAsync(302, OrderStatuses.Cancelled, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -296,9 +304,7 @@ public sealed class OrderPaymentTests
                 capturedOrder = o;
                 return o;
             });
-
-        orderRepo.Setup(r => r.FindVoucherByCodeAsync("TOMATO5", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Voucher
+        var voucher = new Voucher
             {
                 Id = 2,
                 Code = "TOMATO5",
@@ -309,10 +315,14 @@ public sealed class OrderPaymentTests
                 UsedCount = 0,
                 IsActive = true,
                 ExpiresAt = DateTime.UtcNow.AddDays(10)
-            });
+            };
+
+        orderRepo.Setup(r => r.FindVoucherByCodeAsync("TOMATO5", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(voucher);
+        var paymentInitiationResult = new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_bulk", "cs_bulk", null, null);
 
         stripeClient.Setup(c => c.InitiatePaymentAsync(It.IsAny<PaymentInitiationRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_bulk", "cs_bulk", null, null));
+            .ReturnsAsync(paymentInitiationResult);
         paymentFactory.Setup(f => f.GetClient(PaymentMethods.Stripe)).Returns(stripeClient.Object);
 
         var svc = CreateOrderService(orderRepo, paymentFactory);
@@ -350,9 +360,10 @@ public sealed class OrderPaymentTests
                 capturedOrder = o;
                 return o;
             });
+        var paymentInitiationResult = new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_custom", "cs_custom", null, null);
 
         stripeClient.Setup(c => c.InitiatePaymentAsync(It.IsAny<PaymentInitiationRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_custom", "cs_custom", null, null));
+            .ReturnsAsync(paymentInitiationResult);
         paymentFactory.Setup(f => f.GetClient(PaymentMethods.Stripe)).Returns(stripeClient.Object);
 
         var svc = CreateOrderService(orderRepo, paymentFactory);

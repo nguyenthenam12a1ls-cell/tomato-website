@@ -12,10 +12,7 @@ public sealed class ChatService : IChatService
     private readonly ICmsService _cmsService;
     private readonly IAiChatClient _aiChatClient;
 
-    public ChatService(
-        ISettingService settingService,
-        ICmsService cmsService,
-        IAiChatClient aiChatClient)
+    public ChatService(ISettingService settingService, ICmsService cmsService, IAiChatClient aiChatClient)
     {
         _settingService = settingService;
         _cmsService = cmsService;
@@ -80,11 +77,7 @@ public sealed class ChatService : IChatService
         return new ChatAskResponseDto(MatchRuleBasedAnswer(trimmed, config, feeStr, vatPercent), "assistant");
     }
 
-    private static string MatchRuleBasedAnswer(
-        string question,
-        RuntimeSettingPublicDto ctx,
-        string feeStr,
-        int vatPercent)
+    private static string MatchRuleBasedAnswer(string question, RuntimeSettingPublicDto ctx, string feeStr, int vatPercent)
     {
         var q = question.ToLowerInvariant();
 

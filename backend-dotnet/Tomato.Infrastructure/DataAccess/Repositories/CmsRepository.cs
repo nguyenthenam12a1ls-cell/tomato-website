@@ -12,16 +12,25 @@ public sealed class CmsRepository : ICmsRepository
 {
     private readonly TomatoDbContext _db;
 
-    public CmsRepository(TomatoDbContext db) => _db = db;
+    public CmsRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<IReadOnlyList<CmsPage>> FindAllPagesAsync(CancellationToken ct = default) =>
-        await _db.CmsPages.AsNoTracking().OrderBy(p => p.Id).ToListAsync(ct);
+    public async Task<IReadOnlyList<CmsPage>> FindAllPagesAsync(CancellationToken ct = default)
+    {
+        return await _db.CmsPages.AsNoTracking().OrderBy(p => p.Id).ToListAsync(ct);
+    }
 
-    public async Task<CmsPage?> FindPageBySlugAsync(string slug, CancellationToken ct = default) =>
-        await _db.CmsPages.AsNoTracking().FirstOrDefaultAsync(p => p.Slug == slug, ct);
+    public async Task<CmsPage?> FindPageBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        return await _db.CmsPages.AsNoTracking().FirstOrDefaultAsync(p => p.Slug == slug, ct);
+    }
 
-    public async Task<CmsPage?> FindPageByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.CmsPages.FirstOrDefaultAsync(p => p.Id == id, ct);
+    public async Task<CmsPage?> FindPageByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.CmsPages.FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
 
     public async Task<CmsPage> CreatePageAsync(CmsPage page, CancellationToken ct = default)
     {
@@ -43,11 +52,12 @@ public sealed class CmsRepository : ICmsRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyList<HomeSection>> FindAllSectionsAsync(CancellationToken ct = default) =>
-        await _db.HomeSections.AsNoTracking().OrderBy(s => s.OrderIndex).ThenBy(s => s.Id).ToListAsync(ct);
+    public async Task<IReadOnlyList<HomeSection>> FindAllSectionsAsync(CancellationToken ct = default)
+    {
+        return await _db.HomeSections.AsNoTracking().OrderBy(s => s.OrderIndex).ThenBy(s => s.Id).ToListAsync(ct);
+    }
 
-    public async Task<HomeSection> UpsertSectionAsync(
-        string sectionKey, string title, string subtitle, string configJson, bool isVisible, int orderIndex, CancellationToken ct = default)
+    public async Task<HomeSection> UpsertSectionAsync(string sectionKey, string title, string subtitle, string configJson, bool isVisible, int orderIndex, CancellationToken ct = default)
     {
         var existing = await _db.HomeSections.FirstOrDefaultAsync(s => s.SectionKey == sectionKey, ct);
         var now = DateTime.UtcNow;
@@ -93,11 +103,15 @@ public sealed class CmsRepository : ICmsRepository
         }
     }
 
-    public async Task<IReadOnlyList<FaqItem>> FindAllFaqsAsync(CancellationToken ct = default) =>
-        await _db.FaqItems.AsNoTracking().OrderBy(f => f.OrderIndex).ThenBy(f => f.Id).ToListAsync(ct);
+    public async Task<IReadOnlyList<FaqItem>> FindAllFaqsAsync(CancellationToken ct = default)
+    {
+        return await _db.FaqItems.AsNoTracking().OrderBy(f => f.OrderIndex).ThenBy(f => f.Id).ToListAsync(ct);
+    }
 
-    public async Task<FaqItem?> FindFaqByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.FaqItems.FirstOrDefaultAsync(f => f.Id == id, ct);
+    public async Task<FaqItem?> FindFaqByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.FaqItems.FirstOrDefaultAsync(f => f.Id == id, ct);
+    }
 
     public async Task<FaqItem> CreateFaqAsync(FaqItem faq, CancellationToken ct = default)
     {

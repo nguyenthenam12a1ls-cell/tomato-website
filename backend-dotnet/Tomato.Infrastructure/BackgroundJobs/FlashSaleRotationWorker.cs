@@ -13,10 +13,7 @@ public sealed class FlashSaleRotationWorker : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly ILogger<FlashSaleRotationWorker> _logger;
 
-    public FlashSaleRotationWorker(
-        IServiceScopeFactory scopeFactory,
-        IConfiguration configuration,
-        ILogger<FlashSaleRotationWorker> logger)
+    public FlashSaleRotationWorker(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<FlashSaleRotationWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _configuration = configuration;

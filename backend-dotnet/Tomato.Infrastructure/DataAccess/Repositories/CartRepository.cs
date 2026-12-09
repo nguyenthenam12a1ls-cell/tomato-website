@@ -13,10 +13,15 @@ public sealed class CartRepository : ICartRepository
 {
     private readonly TomatoDbContext _db;
 
-    public CartRepository(TomatoDbContext db) => _db = db;
+    public CartRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<bool> UserExistsAsync(int userId, CancellationToken ct = default) =>
-        await _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
+    public async Task<bool> UserExistsAsync(int userId, CancellationToken ct = default)
+    {
+        return await _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
+    }
 
     public async Task<Cart> GetOrCreateCartWithItemsAsync(int userId, CancellationToken ct = default)
     {
@@ -43,13 +48,7 @@ public sealed class CartRepository : ICartRepository
         return cart;
     }
 
-    public async Task IncrementItemAsync(
-        int cartId,
-        int foodId,
-        string optionHash = "default",
-        string optionsJson = "{}",
-        int quantity = 1,
-        CancellationToken ct = default)
+    public async Task IncrementItemAsync(int cartId, int foodId, string optionHash = "default", string optionsJson = "{}", int quantity = 1, CancellationToken ct = default)
     {
         var normalizedHash = string.IsNullOrWhiteSpace(optionHash) ? "default" : optionHash.Trim();
         var addQty = Math.Max(1, quantity);
@@ -68,7 +67,7 @@ public sealed class CartRepository : ICartRepository
         }
         else
         {
-            await _db.CartItems.AddAsync(new CartItem
+            var cartItem = new CartItem
             {
                 CartId = cartId,
                 FoodId = foodId,
@@ -77,7 +76,8 @@ public sealed class CartRepository : ICartRepository
                 Quantity = addQty,
                 CreatedAt = now,
                 UpdatedAt = now
-            }, ct);
+            };
+            await _db.CartItems.AddAsync(cartItem, ct);
         }
 
         await _db.SaveChangesAsync(ct);
@@ -100,7 +100,10 @@ public sealed class CartRepository : ICartRepository
                 .FirstOrDefaultAsync(ct);
         }
 
-        if (existing is null) return;
+        if (existing is null)
+        {
+            return;
+        }
 
         if (existing.Quantity > 1)
         {

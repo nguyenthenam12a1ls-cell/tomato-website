@@ -16,7 +16,10 @@ public sealed class ReviewController : ControllerBase
 {
     private readonly IReviewService _reviewService;
 
-    public ReviewController(IReviewService reviewService) => _reviewService = reviewService;
+    public ReviewController(IReviewService reviewService)
+    {
+        _reviewService = reviewService;
+    }
 
     [HttpPost("add")]
     [Authorize(Policy = AuthPolicies.AuthenticatedUser)]

@@ -39,7 +39,8 @@ public sealed class AdminCmsIntegrationTests : IClassFixture<WebApplicationFacto
     [Fact]
     public async Task PublicCmsBannerCampaignSettingsAndAdminReadEndpoints_ShouldReturn200AndEnforceRbac()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tempEmail = $"phase4_user_{suffix}@tomato.vn";
 
@@ -110,7 +111,8 @@ public sealed class AdminCmsIntegrationTests : IClassFixture<WebApplicationFacto
     [Fact]
     public async Task AdminWorkflows_PartnerApprovalMediaGuardTicketsAndCampaignCrud_ShouldWorkEndToEnd()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var partnerEmail = $"partner_{suffix}@tomato.vn";
 
@@ -134,10 +136,14 @@ public sealed class AdminCmsIntegrationTests : IClassFixture<WebApplicationFacto
 
             using (var form = new MultipartFormDataContent())
             {
-                form.Add(new StringContent($"Partner Kitchen {suffix}"), "name");
-                form.Add(new StringContent("Authentic Viet"), "description");
-                form.Add(new StringContent("99 Nguyen Hue"), "address");
-                form.Add(new StringContent("TP Ho Chi Minh"), "province");
+                var stringContent = new StringContent($"Partner Kitchen {suffix}");
+                form.Add(stringContent, "name");
+                var stringContent2 = new StringContent("Authentic Viet");
+                form.Add(stringContent2, "description");
+                var stringContent3 = new StringContent("99 Nguyen Hue");
+                form.Add(stringContent3, "address");
+                var stringContent4 = new StringContent("TP Ho Chi Minh");
+                form.Add(stringContent4, "province");
 
                 using var applyReq = new HttpRequestMessage(HttpMethod.Post, "/api/restaurant/apply");
                 applyReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", partnerToken);
@@ -177,8 +183,10 @@ public sealed class AdminCmsIntegrationTests : IClassFixture<WebApplicationFacto
 
             using (var bannerForm = new MultipartFormDataContent())
             {
-                bannerForm.Add(new StringContent($"Banner {suffix}"), "title");
-                bannerForm.Add(new StringContent(uploadedFilename!), "image");
+                var stringContent = new StringContent($"Banner {suffix}");
+                bannerForm.Add(stringContent, "title");
+                var stringContent2 = new StringContent(uploadedFilename!);
+                bannerForm.Add(stringContent2, "image");
                 using var bReq = new HttpRequestMessage(HttpMethod.Post, "/api/banners");
                 bReq.Headers.Add("token", adminToken);
                 bReq.Content = bannerForm;
@@ -245,10 +253,22 @@ public sealed class AdminCmsIntegrationTests : IClassFixture<WebApplicationFacto
         }
         finally
         {
-            if (ticketId.HasValue) await db.SupportTickets.Where(t => t.Id == ticketId.Value).ExecuteDeleteAsync();
-            if (campaignId.HasValue) await db.Campaigns.Where(c => c.Id == campaignId.Value).ExecuteDeleteAsync();
-            if (bannerId.HasValue) await db.Banners.Where(b => b.Id == bannerId.Value).ExecuteDeleteAsync();
-            if (partnerRestaurantId.HasValue) await db.Restaurants.Where(r => r.Id == partnerRestaurantId.Value).ExecuteDeleteAsync();
+            if (ticketId.HasValue)
+            {
+                await db.SupportTickets.Where(t => t.Id == ticketId.Value).ExecuteDeleteAsync();
+            }
+            if (campaignId.HasValue)
+            {
+                await db.Campaigns.Where(c => c.Id == campaignId.Value).ExecuteDeleteAsync();
+            }
+            if (bannerId.HasValue)
+            {
+                await db.Banners.Where(b => b.Id == bannerId.Value).ExecuteDeleteAsync();
+            }
+            if (partnerRestaurantId.HasValue)
+            {
+                await db.Restaurants.Where(r => r.Id == partnerRestaurantId.Value).ExecuteDeleteAsync();
+            }
 
             var partnerUser = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == partnerEmail);
             if (partnerUser is not null)

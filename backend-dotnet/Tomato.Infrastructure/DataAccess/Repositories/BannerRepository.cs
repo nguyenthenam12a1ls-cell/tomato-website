@@ -12,21 +12,30 @@ public sealed class BannerRepository : IBannerRepository
 {
     private readonly TomatoDbContext _db;
 
-    public BannerRepository(TomatoDbContext db) => _db = db;
+    public BannerRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<IReadOnlyList<Banner>> FindActiveOrderedAsync(CancellationToken ct = default) =>
-        await _db.Banners.AsNoTracking()
+    public async Task<IReadOnlyList<Banner>> FindActiveOrderedAsync(CancellationToken ct = default)
+    {
+        return await _db.Banners.AsNoTracking()
             .Where(b => b.IsActive)
             .OrderBy(b => b.OrderIndex).ThenByDescending(b => b.CreatedAt)
             .ToListAsync(ct);
+    }
 
-    public async Task<IReadOnlyList<Banner>> FindAllOrderedAsync(CancellationToken ct = default) =>
-        await _db.Banners.AsNoTracking()
+    public async Task<IReadOnlyList<Banner>> FindAllOrderedAsync(CancellationToken ct = default)
+    {
+        return await _db.Banners.AsNoTracking()
             .OrderBy(b => b.OrderIndex).ThenByDescending(b => b.CreatedAt)
             .ToListAsync(ct);
+    }
 
-    public async Task<Banner?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Banners.FirstOrDefaultAsync(b => b.Id == id, ct);
+    public async Task<Banner?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Banners.FirstOrDefaultAsync(b => b.Id == id, ct);
+    }
 
     public async Task<Banner> CreateAsync(Banner banner, CancellationToken ct = default)
     {

@@ -30,11 +30,17 @@ public sealed class LocalFileStorageService : IFileStorageService
     public bool DeleteFile(string filename)
     {
         var safeName = Path.GetFileName(filename);
-        if (string.IsNullOrWhiteSpace(safeName)) return false;
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            return false;
+        }
 
         // Only delete inside WriteRootPath during parallel migration to avoid mutating shared Node assets
         var candidate = Path.Combine(WriteRootPath, safeName);
-        if (!File.Exists(candidate)) return false;
+        if (!File.Exists(candidate))
+        {
+            return false;
+        }
         File.Delete(candidate);
         return true;
     }
@@ -42,7 +48,10 @@ public sealed class LocalFileStorageService : IFileStorageService
     public bool FileExists(string filename)
     {
         var safeName = Path.GetFileName(filename);
-        if (string.IsNullOrWhiteSpace(safeName)) return false;
+        if (string.IsNullOrWhiteSpace(safeName))
+        {
+            return false;
+        }
         return File.Exists(Path.Combine(WriteRootPath, safeName)) || File.Exists(Path.Combine(ReadRootPath, safeName));
     }
 
@@ -54,13 +63,17 @@ public sealed class LocalFileStorageService : IFileStorageService
 
         foreach (var dir in dirs)
         {
-            if (!Directory.Exists(dir)) continue;
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
             foreach (var path in Directory.EnumerateFiles(dir))
             {
                 var info = new FileInfo(path);
                 if (seen.Add(info.Name))
                 {
-                    results.Add(new StoredFileInfo(info.Name, info.Length, info.LastWriteTimeUtc));
+                    var storedFileInfo = new StoredFileInfo(info.Name, info.Length, info.LastWriteTimeUtc);
+                    results.Add(storedFileInfo);
                 }
             }
         }

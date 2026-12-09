@@ -37,14 +37,20 @@ if (storage is not null)
 {
     var providers = new List<IFileProvider>();
     if (Directory.Exists(storage.WriteRootPath))
-        providers.Add(new PhysicalFileProvider(storage.WriteRootPath));
+    {
+        var physicalFileProvider = new PhysicalFileProvider(storage.WriteRootPath);
+        providers.Add(physicalFileProvider);
+    }
     if (Directory.Exists(storage.ReadRootPath) &&
         !string.Equals(storage.ReadRootPath, storage.WriteRootPath, StringComparison.OrdinalIgnoreCase))
-        providers.Add(new PhysicalFileProvider(storage.ReadRootPath));
+    {
+        var physicalFileProvider = new PhysicalFileProvider(storage.ReadRootPath);
+        providers.Add(physicalFileProvider);
+    }
 
     if (providers.Count > 0)
     {
-        app.UseStaticFiles(new StaticFileOptions
+        var staticFileOptions = new StaticFileOptions
         {
             RequestPath = "/images",
             FileProvider = providers.Count == 1 ? providers[0] : new CompositeFileProvider(providers),
@@ -52,7 +58,8 @@ if (storage is not null)
             {
                 ctx.Context.Response.Headers.CacheControl = "public,max-age=86400";
             }
-        });
+        };
+        app.UseStaticFiles(staticFileOptions);
     }
 }
 

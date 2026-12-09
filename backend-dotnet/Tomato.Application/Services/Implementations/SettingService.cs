@@ -57,11 +57,13 @@ public sealed class SettingService : ISettingService
         {
             if (existingMap.TryGetValue(key, out var row))
             {
-                merged.Add(new SystemSettingItemDto(row.Id, row.Key, row.Value, row.Description, row.UpdatedAt));
+                var systemSettingItemDto = new SystemSettingItemDto(row.Id, row.Key, row.Value, row.Description, row.UpdatedAt);
+                merged.Add(systemSettingItemDto);
             }
             else
             {
-                merged.Add(new SystemSettingItemDto(null, key, def.Value, def.Description, null, IsDefault: true));
+                var systemSettingItemDto = new SystemSettingItemDto(null, key, def.Value, def.Description, null, IsDefault: true);
+                merged.Add(systemSettingItemDto);
             }
         }
 
@@ -69,17 +71,15 @@ public sealed class SettingService : ISettingService
         {
             if (!DefaultSettings.ContainsKey(row.Key))
             {
-                merged.Add(new SystemSettingItemDto(row.Id, row.Key, row.Value, row.Description, row.UpdatedAt));
+                var systemSettingItemDto = new SystemSettingItemDto(row.Id, row.Key, row.Value, row.Description, row.UpdatedAt);
+                merged.Add(systemSettingItemDto);
             }
         }
 
         return merged;
     }
 
-    public async Task<IReadOnlyList<SystemSettingItemDto>> UpdateSettingsAsync(
-        IReadOnlyList<SettingEntryUpdate> entries,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<SystemSettingItemDto>> UpdateSettingsAsync(IReadOnlyList<SettingEntryUpdate> entries, ActorContext actor, CancellationToken ct = default)
     {
         var validEntries = entries.Where(e => !string.IsNullOrWhiteSpace(e.Key)).ToList();
         if (validEntries.Count == 0)

@@ -13,10 +13,7 @@ public sealed class MediaService : IMediaService
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public MediaService(
-        IFileStorageService fileStorage,
-        IAdminRepository adminRepository,
-        IAuditLogRepository auditLogRepository)
+    public MediaService(IFileStorageService fileStorage, IAdminRepository adminRepository, IAuditLogRepository auditLogRepository)
     {
         _fileStorage = fileStorage;
         _adminRepository = adminRepository;

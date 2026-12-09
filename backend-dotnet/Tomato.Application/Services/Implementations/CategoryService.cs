@@ -26,9 +26,7 @@ public sealed partial class CategoryService : ICategoryService
     private readonly ICategoryRepository _categoryRepository;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public CategoryService(
-        ICategoryRepository categoryRepository,
-        IAuditLogRepository auditLogRepository)
+    public CategoryService(ICategoryRepository categoryRepository, IAuditLogRepository auditLogRepository)
     {
         _categoryRepository = categoryRepository;
         _auditLogRepository = auditLogRepository;
@@ -49,10 +47,12 @@ public sealed partial class CategoryService : ICategoryService
         foreach (var cat in DefaultCategories)
         {
             if (existingNames.Contains(cat.Name.ToLowerInvariant()))
+            {
                 continue;
+            }
 
             var now = DateTime.UtcNow;
-            await _categoryRepository.CreateAsync(new Category
+            var category = new Category
             {
                 Name = cat.Name,
                 Slug = cat.Slug,
@@ -61,7 +61,8 @@ public sealed partial class CategoryService : ICategoryService
                 IsActive = true,
                 CreatedAt = now,
                 UpdatedAt = now
-            }, ct);
+            };
+            await _categoryRepository.CreateAsync(category, ct);
             createdCount++;
         }
 
@@ -97,7 +98,7 @@ public sealed partial class CategoryService : ICategoryService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _categoryRepository.CreateAsync(new Category
+        var category = new Category
         {
             Name = name,
             Slug = slug,
@@ -107,7 +108,8 @@ public sealed partial class CategoryService : ICategoryService
             OrderIndex = request.OrderIndex ?? 0,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _categoryRepository.CreateAsync(category, ct);
 
         await _auditLogRepository.LogActionAsync(
             actor.UserId,
@@ -145,10 +147,22 @@ public sealed partial class CategoryService : ICategoryService
         {
             existing.Slug = request.Slug.Trim();
         }
-        if (request.Description is not null) existing.Description = request.Description.Trim();
-        if (request.Image is not null) existing.Image = request.Image.Trim();
-        if (request.IsActive.HasValue) existing.IsActive = request.IsActive.Value;
-        if (request.OrderIndex.HasValue) existing.OrderIndex = request.OrderIndex.Value;
+        if (request.Description is not null)
+        {
+            existing.Description = request.Description.Trim();
+        }
+        if (request.Image is not null)
+        {
+            existing.Image = request.Image.Trim();
+        }
+        if (request.IsActive.HasValue)
+        {
+            existing.IsActive = request.IsActive.Value;
+        }
+        if (request.OrderIndex.HasValue)
+        {
+            existing.OrderIndex = request.OrderIndex.Value;
+        }
         existing.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _categoryRepository.UpdateAsync(existing, ct);

@@ -48,7 +48,10 @@ public static class ControllerExtensions
 
     public static UploadedFilePayload? ToUploadedPayload(this IFormFile? file)
     {
-        if (file is null || file.Length <= 0) return null;
+        if (file is null || file.Length <= 0)
+        {
+            return null;
+        }
 
         if (file.Length > MaxUploadSizeBytes)
         {
@@ -85,7 +88,10 @@ public static class ControllerExtensions
 
     private static bool HasValidImageSignature(string ext, byte[] bytes, int length)
     {
-        if (length < 4) return false;
+        if (length < 4)
+        {
+            return false;
+        }
 
         return ext.ToLowerInvariant() switch
         {
@@ -101,22 +107,24 @@ public static class ControllerExtensions
 
     public static void SetAuthCookie(this HttpResponse response, string token, bool isProduction)
     {
-        response.Cookies.Append("token", token, new CookieOptions
+        var cookieOptions = new CookieOptions
         {
             HttpOnly = true,
             Secure = isProduction,
             SameSite = isProduction ? SameSiteMode.None : SameSiteMode.Strict,
             MaxAge = TimeSpan.FromDays(7)
-        });
+        };
+        response.Cookies.Append("token", token, cookieOptions);
     }
 
     public static void ClearAuthCookie(this HttpResponse response, bool isProduction)
     {
-        response.Cookies.Delete("token", new CookieOptions
+        var cookieOptions = new CookieOptions
         {
             HttpOnly = true,
             Secure = isProduction,
             SameSite = isProduction ? SameSiteMode.None : SameSiteMode.Strict
-        });
+        };
+        response.Cookies.Delete("token", cookieOptions);
     }
 }

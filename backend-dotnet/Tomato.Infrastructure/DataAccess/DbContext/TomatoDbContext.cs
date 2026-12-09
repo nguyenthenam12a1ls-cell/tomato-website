@@ -8,28 +8,28 @@ public sealed class TomatoDbContext : Microsoft.EntityFrameworkCore.DbContext
 {
     public TomatoDbContext(DbContextOptions<TomatoDbContext> options) : base(options) { }
 
-    public DbSet<User> Users => Set<User>();
-    public DbSet<Food> Foods => Set<Food>();
-    public DbSet<Restaurant> Restaurants => Set<Restaurant>();
-    public DbSet<UserTastePreference> UserTastePreferences => Set<UserTastePreference>();
-    public DbSet<Banner> Banners => Set<Banner>();
-    public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
-    public DbSet<Cart> Carts => Set<Cart>();
-    public DbSet<CartItem> CartItems => Set<CartItem>();
-    public DbSet<Order> Orders => Set<Order>();
-    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
-    public DbSet<Voucher> Vouchers => Set<Voucher>();
-    public DbSet<VoucherUsage> VoucherUsages => Set<VoucherUsage>();
-    public DbSet<Category> Categories => Set<Category>();
-    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
-    public DbSet<Review> Reviews => Set<Review>();
-    public DbSet<Wishlist> Wishlists => Set<Wishlist>();
-    public DbSet<FlashSale> FlashSales => Set<FlashSale>();
-    public DbSet<CmsPage> CmsPages => Set<CmsPage>();
-    public DbSet<HomeSection> HomeSections => Set<HomeSection>();
-    public DbSet<FaqItem> FaqItems => Set<FaqItem>();
-    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
-    public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<User> Users { get { return Set<User>(); } }
+    public DbSet<Food> Foods { get { return Set<Food>(); } }
+    public DbSet<Restaurant> Restaurants { get { return Set<Restaurant>(); } }
+    public DbSet<UserTastePreference> UserTastePreferences { get { return Set<UserTastePreference>(); } }
+    public DbSet<Banner> Banners { get { return Set<Banner>(); } }
+    public DbSet<SystemSetting> SystemSettings { get { return Set<SystemSetting>(); } }
+    public DbSet<Cart> Carts { get { return Set<Cart>(); } }
+    public DbSet<CartItem> CartItems { get { return Set<CartItem>(); } }
+    public DbSet<Order> Orders { get { return Set<Order>(); } }
+    public DbSet<OrderItem> OrderItems { get { return Set<OrderItem>(); } }
+    public DbSet<Voucher> Vouchers { get { return Set<Voucher>(); } }
+    public DbSet<VoucherUsage> VoucherUsages { get { return Set<VoucherUsage>(); } }
+    public DbSet<Category> Categories { get { return Set<Category>(); } }
+    public DbSet<AuditLog> AuditLogs { get { return Set<AuditLog>(); } }
+    public DbSet<Review> Reviews { get { return Set<Review>(); } }
+    public DbSet<Wishlist> Wishlists { get { return Set<Wishlist>(); } }
+    public DbSet<FlashSale> FlashSales { get { return Set<FlashSale>(); } }
+    public DbSet<CmsPage> CmsPages { get { return Set<CmsPage>(); } }
+    public DbSet<HomeSection> HomeSections { get { return Set<HomeSection>(); } }
+    public DbSet<FaqItem> FaqItems { get { return Set<FaqItem>(); } }
+    public DbSet<SupportTicket> SupportTickets { get { return Set<SupportTicket>(); } }
+    public DbSet<Campaign> Campaigns { get { return Set<Campaign>(); } }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -12,13 +12,18 @@ public sealed class AuditLogQueryRepository : IAuditLogQueryRepository
 {
     private readonly TomatoDbContext _db;
 
-    public AuditLogQueryRepository(TomatoDbContext db) => _db = db;
+    public AuditLogQueryRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<(IReadOnlyList<AuditLogItemDto> Items, int Total)> FindPaginatedAsync(
-        int page, int limit, string? entity, string? action, string? search, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<AuditLogItemDto> Items, int Total)> FindPaginatedAsync(int page, int limit, string? entity, string? action, string? search, CancellationToken ct = default)
     {
         var query = _db.AuditLogs.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(entity)) query = query.Where(a => a.Entity == entity);
+        if (!string.IsNullOrWhiteSpace(entity))
+        {
+            query = query.Where(a => a.Entity == entity);
+        }
         if (!string.IsNullOrWhiteSpace(action))
         {
             var aLower = action.Trim().ToLower();

@@ -19,14 +19,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
         _logger = logger;
     }
 
-    public async Task LogActionAsync(
-        int? actorId,
-        string actorRole,
-        string action,
-        string entity,
-        string entityId,
-        object? metadata = null,
-        CancellationToken ct = default)
+    public async Task LogActionAsync(int? actorId, string actorRole, string action, string entity, string entityId, object? metadata = null, CancellationToken ct = default)
     {
         try
         {
@@ -36,8 +29,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 string s => s,
                 _ => JsonSerializer.Serialize(metadata)
             };
-
-            await _db.AuditLogs.AddAsync(new AuditLog
+            var auditLog = new AuditLog
             {
                 ActorId = actorId,
                 ActorRole = actorRole ?? string.Empty,
@@ -46,7 +38,9 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 EntityId = entityId ?? string.Empty,
                 Metadata = serialized,
                 CreatedAt = DateTime.UtcNow
-            }, ct);
+            };
+
+            await _db.AuditLogs.AddAsync(auditLog, ct);
             await _db.SaveChangesAsync(ct);
         }
         catch (Exception ex)

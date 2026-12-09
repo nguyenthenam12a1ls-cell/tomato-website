@@ -15,10 +15,7 @@ public sealed class BannerService : IBannerService
     private readonly IFileStorageService _fileStorage;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public BannerService(
-        IBannerRepository bannerRepository,
-        IFileStorageService fileStorage,
-        IAuditLogRepository auditLogRepository)
+    public BannerService(IBannerRepository bannerRepository, IFileStorageService fileStorage, IAuditLogRepository auditLogRepository)
     {
         _bannerRepository = bannerRepository;
         _fileStorage = fileStorage;
@@ -46,11 +43,7 @@ public sealed class BannerService : IBannerService
         return items.Select(b => b.ToDto()).ToList();
     }
 
-    public async Task<BannerDto> CreateBannerAsync(
-        CreateBannerRequest request,
-        UploadedFilePayload? imageFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<BannerDto> CreateBannerAsync(CreateBannerRequest request, UploadedFilePayload? imageFile, ActorContext actor, CancellationToken ct = default)
     {
         var title = request.Title.Trim();
         if (string.IsNullOrEmpty(title))
@@ -68,7 +61,7 @@ public sealed class BannerService : IBannerService
             : request.Image!.Trim();
 
         var now = DateTime.UtcNow;
-        var created = await _bannerRepository.CreateAsync(new Banner
+        var banner = new Banner
         {
             Title = title,
             Subtitle = request.Subtitle?.Trim() ?? string.Empty,
@@ -83,7 +76,8 @@ public sealed class BannerService : IBannerService
             OrderIndex = request.OrderIndex ?? 0,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _bannerRepository.CreateAsync(banner, ct);
 
         await _auditLogRepository.LogActionAsync(
             actor.UserId,
@@ -97,21 +91,22 @@ public sealed class BannerService : IBannerService
         return created.ToDto();
     }
 
-    public async Task<BannerDto> UpdateBannerAsync(
-        int id,
-        UpdateBannerRequest request,
-        UploadedFilePayload? imageFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<BannerDto> UpdateBannerAsync(int id, UpdateBannerRequest request, UploadedFilePayload? imageFile, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID banner không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID banner không hợp lệ");
+        }
         var existing = await _bannerRepository.FindByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy banner");
 
         if (request.Title is not null)
         {
             var trimmed = request.Title.Trim();
-            if (string.IsNullOrEmpty(trimmed)) throw new BusinessRuleException("Tiêu đề banner không được rỗng");
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                throw new BusinessRuleException("Tiêu đề banner không được rỗng");
+            }
             existing.Title = trimmed;
         }
 
@@ -125,15 +120,42 @@ public sealed class BannerService : IBannerService
             existing.Image = saved;
         }
 
-        if (request.Subtitle is not null) existing.Subtitle = request.Subtitle.Trim();
-        if (request.CtaText is not null) existing.CtaText = request.CtaText.Trim();
-        if (request.Link is not null) existing.Link = request.Link.Trim();
-        if (request.Position is not null) existing.Position = request.Position.Trim();
-        if (request.Status is not null) existing.Status = request.Status == "draft" ? "draft" : "published";
-        if (request.PublishedAt.HasValue) existing.PublishedAt = request.PublishedAt.ToUtc();
-        if (request.ExpiresAt.HasValue) existing.ExpiresAt = request.ExpiresAt.ToUtc();
-        if (request.IsActive.HasValue) existing.IsActive = request.IsActive.Value;
-        if (request.OrderIndex.HasValue) existing.OrderIndex = request.OrderIndex.Value;
+        if (request.Subtitle is not null)
+        {
+            existing.Subtitle = request.Subtitle.Trim();
+        }
+        if (request.CtaText is not null)
+        {
+            existing.CtaText = request.CtaText.Trim();
+        }
+        if (request.Link is not null)
+        {
+            existing.Link = request.Link.Trim();
+        }
+        if (request.Position is not null)
+        {
+            existing.Position = request.Position.Trim();
+        }
+        if (request.Status is not null)
+        {
+            existing.Status = request.Status == "draft" ? "draft" : "published";
+        }
+        if (request.PublishedAt.HasValue)
+        {
+            existing.PublishedAt = request.PublishedAt.ToUtc();
+        }
+        if (request.ExpiresAt.HasValue)
+        {
+            existing.ExpiresAt = request.ExpiresAt.ToUtc();
+        }
+        if (request.IsActive.HasValue)
+        {
+            existing.IsActive = request.IsActive.Value;
+        }
+        if (request.OrderIndex.HasValue)
+        {
+            existing.OrderIndex = request.OrderIndex.Value;
+        }
         existing.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _bannerRepository.UpdateAsync(existing, ct);
@@ -152,7 +174,10 @@ public sealed class BannerService : IBannerService
 
     public async Task DeleteBannerAsync(int id, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID banner không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID banner không hợp lệ");
+        }
         var existing = await _bannerRepository.FindByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy banner");
 

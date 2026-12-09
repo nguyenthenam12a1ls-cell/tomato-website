@@ -114,12 +114,13 @@ public static class Extensions
         {
             // All health checks must pass for app to be considered ready to accept traffic after starting
             app.MapHealthChecks(HealthEndpointPath);
-
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
+            var healthCheckOptions = new HealthCheckOptions
             {
                 Predicate = r => r.Tags.Contains("live")
-            });
+            };
+
+            // Only health checks tagged with the "live" tag must pass for app to be considered alive
+            app.MapHealthChecks(AlivenessEndpointPath, healthCheckOptions);
         }
 
         return app;

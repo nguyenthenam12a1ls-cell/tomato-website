@@ -13,22 +13,27 @@ public sealed class RecommendationService : IRecommendationService
 {
     private readonly IRecommendationRepository _recommendationRepository;
 
-    public RecommendationService(IRecommendationRepository recommendationRepository) =>
+    public RecommendationService(IRecommendationRepository recommendationRepository)
+    {
         _recommendationRepository = recommendationRepository;
+    }
 
     public async Task<TastePreferenceDto> GetTastePreferenceAsync(int userId, CancellationToken ct = default)
     {
-        if (userId <= 0) throw new UnauthorizedDomainException("Không xác định được người dùng");
+        if (userId <= 0)
+        {
+            throw new UnauthorizedDomainException("Không xác định được người dùng");
+        }
         var pref = await _recommendationRepository.FindUserTastePreferenceAsync(userId, ct);
         return SerializePreference(pref, userId);
     }
 
-    public async Task<TastePreferenceDto> UpdateTastePreferenceAsync(
-        int userId,
-        UpdateTastePreferenceRequest request,
-        CancellationToken ct = default)
+    public async Task<TastePreferenceDto> UpdateTastePreferenceAsync(int userId, UpdateTastePreferenceRequest request, CancellationToken ct = default)
     {
-        if (userId <= 0) throw new UnauthorizedDomainException("Không xác định được người dùng");
+        if (userId <= 0)
+        {
+            throw new UnauthorizedDomainException("Không xác định được người dùng");
+        }
 
         var spicyTolerance = Math.Clamp(request.SpicyTolerance ?? 1, 0, 3);
         var isVegetarian = request.IsVegetarian ?? false;
@@ -51,7 +56,10 @@ public sealed class RecommendationService : IRecommendationService
 
     public async Task<IReadOnlyList<FoodDto>> GetRecommendationsForUserAsync(int userId, CancellationToken ct = default)
     {
-        if (userId <= 0) throw new UnauthorizedDomainException("Không xác định được người dùng");
+        if (userId <= 0)
+        {
+            throw new UnauthorizedDomainException("Không xác định được người dùng");
+        }
 
         var history = await _recommendationRepository.FindUserOrderHistoryWithFoodAsync(userId, ct);
         var topCategory = history
@@ -81,14 +89,26 @@ public sealed class RecommendationService : IRecommendationService
 
         foreach (var food in pool)
         {
-            if (pref.IsVegetarian && !food.IsVegetarian) continue;
-            if (food.SpicyLevel > pref.SpicyTolerance) continue;
+            if (pref.IsVegetarian && !food.IsVegetarian)
+            {
+                continue;
+            }
+            if (food.SpicyLevel > pref.SpicyTolerance)
+            {
+                continue;
+            }
 
             var foodAllergens = JsonArrayHelper.ParseStringList(food.Allergens).Select(a => a.ToLowerInvariant());
-            if (foodAllergens.Any(fa => userAllergens.Contains(fa))) continue;
+            if (foodAllergens.Any(fa => userAllergens.Contains(fa)))
+            {
+                continue;
+            }
 
             var text = $"{food.Name} {food.Description}".ToLowerInvariant();
-            if (dislikedTerms.Any(term => text.Contains(term, StringComparison.Ordinal))) continue;
+            if (dislikedTerms.Any(term => text.Contains(term, StringComparison.Ordinal)))
+            {
+                continue;
+            }
 
             var score = 0;
             if (!string.IsNullOrEmpty(topCategory) && string.Equals(food.Category, topCategory, StringComparison.Ordinal))
@@ -99,10 +119,16 @@ public sealed class RecommendationService : IRecommendationService
             var foodDiets = JsonArrayHelper.ParseStringList(food.DietaryTags).Select(d => d.ToLowerInvariant()).ToHashSet();
             foreach (var diet in preferredDiets)
             {
-                if (foodDiets.Contains(diet)) score += 2;
+                if (foodDiets.Contains(diet))
+                {
+                    score += 2;
+                }
             }
 
-            if (food.StockQuantity > 0) score += 1;
+            if (food.StockQuantity > 0)
+            {
+                score += 1;
+            }
 
             scored.Add((food, score));
         }
@@ -114,8 +140,9 @@ public sealed class RecommendationService : IRecommendationService
             .ToList();
     }
 
-    private static TastePreferenceDto SerializePreference(UserTastePreference? pref, int userId) =>
-        pref is null
+    private static TastePreferenceDto SerializePreference(UserTastePreference? pref, int userId)
+    {
+        return pref is null
             ? new TastePreferenceDto(userId, 1, false, [], [], [])
             : new TastePreferenceDto(
                 pref.UserId,
@@ -127,10 +154,14 @@ public sealed class RecommendationService : IRecommendationService
                 pref.Id,
                 pref.CreatedAt,
                 pref.UpdatedAt);
+    }
 
     private static IReadOnlyList<string> ParseFlexibleList(JsonElement? element)
     {
-        if (!element.HasValue) return [];
+        if (!element.HasValue)
+        {
+            return [];
+        }
         var el = element.Value;
         return el.ValueKind switch
         {

@@ -26,12 +26,7 @@ public sealed class MerchantService : IMerchantService
     private readonly ICacheService _cache;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public MerchantService(
-        IMerchantRepository merchantRepository,
-        IFoodService foodService,
-        IFileStorageService fileStorage,
-        ICacheService cache,
-        IAuditLogRepository auditLogRepository)
+    public MerchantService(IMerchantRepository merchantRepository, IFoodService foodService, IFileStorageService fileStorage, ICacheService cache, IAuditLogRepository auditLogRepository)
     {
         _merchantRepository = merchantRepository;
         _foodService = foodService;
@@ -53,30 +48,63 @@ public sealed class MerchantService : IMerchantService
         return new MerchantProfileResponseDto(userSummary, restaurant.ToDto());
     }
 
-    public async Task<RestaurantDto> UpdateRestaurantAsync(
-        int actorUserId,
-        int restaurantId,
-        UpdateMerchantRestaurantRequest request,
-        UploadedFilePayload? imageFile,
-        UploadedFilePayload? logoFile,
-        CancellationToken ct = default)
+    public async Task<RestaurantDto> UpdateRestaurantAsync(int actorUserId, int restaurantId, UpdateMerchantRestaurantRequest request, UploadedFilePayload? imageFile, UploadedFilePayload? logoFile, CancellationToken ct = default)
     {
         var restaurant = await _merchantRepository.FindRestaurantByIdAsync(restaurantId, ct)
             ?? throw new ForbiddenAccessException("Tài khoản đối tác chưa được liên kết với nhà hàng nào");
 
-        if (request.Name is not null) restaurant.Name = request.Name.Trim();
-        if (request.Description is not null) restaurant.Description = request.Description.Trim();
-        if (request.Address is not null) restaurant.Address = request.Address.Trim();
-        if (request.Province is not null) restaurant.Province = request.Province.Trim();
-        if (request.District is not null) restaurant.District = request.District.Trim();
-        if (request.Hours is not null) restaurant.Hours = request.Hours.Trim();
-        if (request.DeliveryTime is not null) restaurant.DeliveryTime = request.DeliveryTime.Trim();
-        if (request.DeliveryFee is not null) restaurant.DeliveryFee = request.DeliveryFee.Trim();
-        if (request.CategoryMapping is not null) restaurant.CategoryMapping = request.CategoryMapping.Trim();
-        if (request.Tags is not null) restaurant.Tags = JsonArrayHelper.NormalizeTagStorageString(request.Tags);
-        if (request.IsOpen.HasValue) restaurant.IsOpen = request.IsOpen.Value;
-        if (request.Latitude.HasValue && !double.IsNaN(request.Latitude.Value)) restaurant.Latitude = request.Latitude.Value;
-        if (request.Longitude.HasValue && !double.IsNaN(request.Longitude.Value)) restaurant.Longitude = request.Longitude.Value;
+        if (request.Name is not null)
+        {
+            restaurant.Name = request.Name.Trim();
+        }
+        if (request.Description is not null)
+        {
+            restaurant.Description = request.Description.Trim();
+        }
+        if (request.Address is not null)
+        {
+            restaurant.Address = request.Address.Trim();
+        }
+        if (request.Province is not null)
+        {
+            restaurant.Province = request.Province.Trim();
+        }
+        if (request.District is not null)
+        {
+            restaurant.District = request.District.Trim();
+        }
+        if (request.Hours is not null)
+        {
+            restaurant.Hours = request.Hours.Trim();
+        }
+        if (request.DeliveryTime is not null)
+        {
+            restaurant.DeliveryTime = request.DeliveryTime.Trim();
+        }
+        if (request.DeliveryFee is not null)
+        {
+            restaurant.DeliveryFee = request.DeliveryFee.Trim();
+        }
+        if (request.CategoryMapping is not null)
+        {
+            restaurant.CategoryMapping = request.CategoryMapping.Trim();
+        }
+        if (request.Tags is not null)
+        {
+            restaurant.Tags = JsonArrayHelper.NormalizeTagStorageString(request.Tags);
+        }
+        if (request.IsOpen.HasValue)
+        {
+            restaurant.IsOpen = request.IsOpen.Value;
+        }
+        if (request.Latitude.HasValue && !double.IsNaN(request.Latitude.Value))
+        {
+            restaurant.Latitude = request.Latitude.Value;
+        }
+        if (request.Longitude.HasValue && !double.IsNaN(request.Longitude.Value))
+        {
+            restaurant.Longitude = request.Longitude.Value;
+        }
 
         if (imageFile is not null)
         {
@@ -120,6 +148,7 @@ public sealed class MerchantService : IMerchantService
         return rows.Select(item =>
         {
             var baseDto = item.Food.ToFoodDto(now);
+            var merchantFoodReviewCountDto = new MerchantFoodReviewCountDto(item.ReviewsCount);
             return new MerchantFoodDto(
                 baseDto.Id,
                 baseDto.Name,
@@ -141,22 +170,18 @@ public sealed class MerchantService : IMerchantService
                 baseDto.ActiveFlashSale,
                 baseDto.EffectivePrice,
                 baseDto.DiscountPercent,
-                new MerchantFoodReviewCountDto(item.ReviewsCount));
+                merchantFoodReviewCountDto);
         }).ToList();
     }
 
-    public async Task<FoodDto> CreateFoodAsync(
-        int actorUserId,
-        int restaurantId,
-        AddFoodRequest request,
-        UploadedFilePayload? imageFile,
-        CancellationToken ct = default)
+    public async Task<FoodDto> CreateFoodAsync(int actorUserId, int restaurantId, AddFoodRequest request, UploadedFilePayload? imageFile, CancellationToken ct = default)
     {
         request.RestaurantId = restaurantId;
+        var actorContext = new ActorContext(actorUserId, UserRoles.Merchant);
         var created = await _foodService.CreateFoodAsync(
             request,
             imageFile,
-            new ActorContext(actorUserId, UserRoles.Merchant),
+            actorContext,
             ct);
 
         await _auditLogRepository.LogActionAsync(
@@ -171,23 +196,18 @@ public sealed class MerchantService : IMerchantService
         return created;
     }
 
-    public async Task<FoodDto> UpdateFoodAsync(
-        int actorUserId,
-        int restaurantId,
-        int foodId,
-        UpdateFoodRequest request,
-        UploadedFilePayload? imageFile,
-        CancellationToken ct = default)
+    public async Task<FoodDto> UpdateFoodAsync(int actorUserId, int restaurantId, int foodId, UpdateFoodRequest request, UploadedFilePayload? imageFile, CancellationToken ct = default)
     {
         var ownedFood = await AssertFoodOwnershipAsync(foodId, restaurantId, ct);
 
         request.Id = ownedFood.Id;
         request.RestaurantId = restaurantId.ToString();
+        var actorContext = new ActorContext(actorUserId, UserRoles.Merchant);
 
         var updated = await _foodService.UpdateFoodAsync(
             request,
             imageFile,
-            new ActorContext(actorUserId, UserRoles.Merchant),
+            actorContext,
             ct);
 
         await _auditLogRepository.LogActionAsync(
@@ -202,12 +222,7 @@ public sealed class MerchantService : IMerchantService
         return updated;
     }
 
-    public async Task<MerchantInventoryFoodDto> UpdateFoodInventoryAsync(
-        int actorUserId,
-        int restaurantId,
-        int foodId,
-        UpdateMerchantInventoryRequest request,
-        CancellationToken ct = default)
+    public async Task<MerchantInventoryFoodDto> UpdateFoodInventoryAsync(int actorUserId, int restaurantId, int foodId, UpdateMerchantInventoryRequest request, CancellationToken ct = default)
     {
         var ownedFood = await AssertFoodOwnershipAsync(foodId, restaurantId, ct);
 
@@ -250,10 +265,11 @@ public sealed class MerchantService : IMerchantService
     public async Task DeleteFoodAsync(int actorUserId, int restaurantId, int foodId, CancellationToken ct = default)
     {
         var ownedFood = await AssertFoodOwnershipAsync(foodId, restaurantId, ct);
+        var actorContext = new ActorContext(actorUserId, UserRoles.Merchant);
 
         await _foodService.DeleteFoodAsync(
             ownedFood.Id,
-            new ActorContext(actorUserId, UserRoles.Merchant),
+            actorContext,
             ct);
         await _cache.RemoveAsync(CacheKeys.FoodDetail(ownedFood.Id), ct);
 
@@ -281,17 +297,13 @@ public sealed class MerchantService : IMerchantService
             ct);
 
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)limit));
+        var paginationMeta = new PaginationMeta { Page = page, Limit = limit, Total = total, TotalPages = totalPages };
         return new PagedItemsResult<OrderDto>(
             items.Select(o => o.ToDto()).ToList(),
-            new PaginationMeta { Page = page, Limit = limit, Total = total, TotalPages = totalPages });
+            paginationMeta);
     }
 
-    public async Task<OrderDto> UpdateOrderStatusAsync(
-        int actorUserId,
-        int restaurantId,
-        int orderId,
-        string newStatus,
-        CancellationToken ct = default)
+    public async Task<OrderDto> UpdateOrderStatusAsync(int actorUserId, int restaurantId, int orderId, string newStatus, CancellationToken ct = default)
     {
         if (orderId <= 0)
         {
@@ -356,10 +368,11 @@ public sealed class MerchantService : IMerchantService
             r.User is null ? null : new MerchantReviewUserDto(r.User.Id, r.User.Name, r.User.Avatar),
             r.Food is null ? null : new MerchantReviewFoodDto(r.Food.Id, r.Food.Name, r.Food.Image)
         )).ToList();
+        var paginationMeta = new PaginationMeta { Page = page, Limit = limit, Total = total, TotalPages = totalPages };
 
         return new PagedItemsResult<MerchantReviewItemDto>(
             dtos,
-            new PaginationMeta { Page = page, Limit = limit, Total = total, TotalPages = totalPages });
+            paginationMeta);
     }
 
     private async Task<Food> AssertFoodOwnershipAsync(int foodId, int restaurantId, CancellationToken ct)

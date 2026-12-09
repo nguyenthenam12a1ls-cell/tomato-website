@@ -13,19 +13,25 @@ public sealed class WishlistRepository : IWishlistRepository
 {
     private readonly TomatoDbContext _db;
 
-    public WishlistRepository(TomatoDbContext db) => _db = db;
+    public WishlistRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<Wishlist?> FindByUserAndFoodAsync(int userId, int foodId, CancellationToken ct = default) =>
-        await _db.Wishlists.FirstOrDefaultAsync(w => w.UserId == userId && w.FoodId == foodId, ct);
+    public async Task<Wishlist?> FindByUserAndFoodAsync(int userId, int foodId, CancellationToken ct = default)
+    {
+        return await _db.Wishlists.FirstOrDefaultAsync(w => w.UserId == userId && w.FoodId == foodId, ct);
+    }
 
     public async Task AddAsync(int userId, int foodId, CancellationToken ct = default)
     {
-        await _db.Wishlists.AddAsync(new Wishlist
+        var wishlist = new Wishlist
         {
             UserId = userId,
             FoodId = foodId,
             CreatedAt = DateTime.UtcNow
-        }, ct);
+        };
+        await _db.Wishlists.AddAsync(wishlist, ct);
         await _db.SaveChangesAsync(ct);
     }
 
@@ -35,10 +41,12 @@ public sealed class WishlistRepository : IWishlistRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Wishlist>> FindByUserIdWithFoodAsync(int userId, CancellationToken ct = default) =>
-        await _db.Wishlists
+    public async Task<IReadOnlyList<Wishlist>> FindByUserIdWithFoodAsync(int userId, CancellationToken ct = default)
+    {
+        return await _db.Wishlists
             .AsNoTracking()
             .Where(w => w.UserId == userId)
             .Include(w => w.Food)
             .ToListAsync(ct);
+    }
 }

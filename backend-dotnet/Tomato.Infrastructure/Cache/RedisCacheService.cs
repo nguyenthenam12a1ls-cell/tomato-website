@@ -33,7 +33,10 @@ public sealed class RedisCacheService : ICacheService, IDisposable
 
     public async Task<string?> GetStringAsync(string key, CancellationToken ct = default)
     {
-        if (_redis is null || !_redis.IsConnected) return null;
+        if (_redis is null || !_redis.IsConnected)
+        {
+            return null;
+        }
         try
         {
             var val = await _redis.GetDatabase().StringGetAsync(key);
@@ -48,14 +51,21 @@ public sealed class RedisCacheService : ICacheService, IDisposable
 
     public async Task SetStringAsync(string key, string value, TimeSpan? ttl = null, CancellationToken ct = default)
     {
-        if (_redis is null || !_redis.IsConnected) return;
+        if (_redis is null || !_redis.IsConnected)
+        {
+            return;
+        }
         try
         {
             var db = _redis.GetDatabase();
             if (ttl.HasValue)
+            {
                 await db.StringSetAsync(key, value, ttl.Value);
+            }
             else
+            {
                 await db.StringSetAsync(key, value);
+            }
         }
         catch (Exception ex)
         {
@@ -65,7 +75,10 @@ public sealed class RedisCacheService : ICacheService, IDisposable
 
     public async Task RemoveAsync(string key, CancellationToken ct = default)
     {
-        if (_redis is null || !_redis.IsConnected) return;
+        if (_redis is null || !_redis.IsConnected)
+        {
+            return;
+        }
         try
         {
             await _redis.GetDatabase().KeyDeleteAsync(key);

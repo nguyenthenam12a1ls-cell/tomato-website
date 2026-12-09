@@ -17,10 +17,7 @@ public sealed partial class CampaignService : ICampaignService
     private readonly IBannerRepository _bannerRepository;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public CampaignService(
-        ICampaignRepository campaignRepository,
-        IBannerRepository bannerRepository,
-        IAuditLogRepository auditLogRepository)
+    public CampaignService(ICampaignRepository campaignRepository, IBannerRepository bannerRepository, IAuditLogRepository auditLogRepository)
     {
         _campaignRepository = campaignRepository;
         _bannerRepository = bannerRepository;
@@ -70,8 +67,7 @@ public sealed partial class CampaignService : ICampaignService
 
         var status = request.Status is not null && ValidStatuses.Contains(request.Status) ? request.Status : "draft";
         var now = DateTime.UtcNow;
-
-        var created = await _campaignRepository.CreateAsync(new Campaign
+        var campaign = new Campaign
         {
             Name = name,
             Slug = slug,
@@ -82,7 +78,9 @@ public sealed partial class CampaignService : ICampaignService
             BannerId = request.BannerId,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+
+        var created = await _campaignRepository.CreateAsync(campaign, ct);
 
         await _auditLogRepository.LogActionAsync(
             actor.UserId,
@@ -98,16 +96,37 @@ public sealed partial class CampaignService : ICampaignService
 
     public async Task<CampaignDto> UpdateCampaignAsync(int id, UpsertCampaignRequest request, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID chiến dịch không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID chiến dịch không hợp lệ");
+        }
         var existing = await _campaignRepository.FindByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy chiến dịch");
 
-        if (request.Name is not null) existing.Name = request.Name.Trim();
-        if (request.Slug is not null) existing.Slug = ToSlug(request.Slug);
-        if (request.Description is not null) existing.Description = request.Description.Trim();
-        if (request.Status is not null && ValidStatuses.Contains(request.Status)) existing.Status = request.Status;
-        if (request.StartsAt.HasValue) existing.StartsAt = request.StartsAt.ToUtc();
-        if (request.EndsAt.HasValue) existing.EndsAt = request.EndsAt.ToUtc();
+        if (request.Name is not null)
+        {
+            existing.Name = request.Name.Trim();
+        }
+        if (request.Slug is not null)
+        {
+            existing.Slug = ToSlug(request.Slug);
+        }
+        if (request.Description is not null)
+        {
+            existing.Description = request.Description.Trim();
+        }
+        if (request.Status is not null && ValidStatuses.Contains(request.Status))
+        {
+            existing.Status = request.Status;
+        }
+        if (request.StartsAt.HasValue)
+        {
+            existing.StartsAt = request.StartsAt.ToUtc();
+        }
+        if (request.EndsAt.HasValue)
+        {
+            existing.EndsAt = request.EndsAt.ToUtc();
+        }
         if (request.BannerId.HasValue)
         {
             if (request.BannerId.Value <= 0 || await _bannerRepository.FindByIdAsync(request.BannerId.Value, ct) is null)
@@ -134,7 +153,10 @@ public sealed partial class CampaignService : ICampaignService
 
     public async Task DeleteCampaignAsync(int id, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID chiến dịch không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID chiến dịch không hợp lệ");
+        }
         var existing = await _campaignRepository.FindByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy chiến dịch");
 
@@ -150,8 +172,10 @@ public sealed partial class CampaignService : ICampaignService
             ct);
     }
 
-    private static string ToSlug(string? text) =>
-        SlugRegex().Replace((text ?? string.Empty).Trim().ToLowerInvariant(), "-").Trim('-');
+    private static string ToSlug(string? text)
+    {
+        return SlugRegex().Replace((text ?? string.Empty).Trim().ToLowerInvariant(), "-").Trim('-');
+    }
 
     [GeneratedRegex("[^a-z0-9-]+")]
     private static partial Regex SlugRegex();

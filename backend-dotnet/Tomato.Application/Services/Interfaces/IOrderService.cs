@@ -5,13 +5,7 @@ namespace Tomato.Application.Services.Interfaces;
 
 public interface IOrderService
 {
-    Task<PlaceOrderOutcome> PlaceOrderAsync(
-        int userId,
-        PlaceOrderRequest request,
-        string frontendBaseUrl,
-        string apiBaseUrl,
-        string clientIp,
-        CancellationToken ct = default);
+    Task<PlaceOrderOutcome> PlaceOrderAsync(int userId, PlaceOrderRequest request, string frontendBaseUrl, string apiBaseUrl, string clientIp, CancellationToken ct = default);
     Task<bool> VerifyOrderAsync(int orderId, bool isSuccess, int? currentUserId = null, string? sessionId = null, CancellationToken ct = default);
     Task<bool> HandleVnpayReturnAsync(IReadOnlyDictionary<string, string> queryParams, CancellationToken ct = default);
     Task<VnpayIpnResultDto> HandleVnpayIpnAsync(IReadOnlyDictionary<string, string> queryParams, CancellationToken ct = default);

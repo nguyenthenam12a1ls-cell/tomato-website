@@ -20,10 +20,7 @@ public sealed class UserController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly IHostEnvironment _env;
 
-    public UserController(
-        IUserService userService,
-        IConfiguration configuration,
-        IHostEnvironment env)
+    public UserController(IUserService userService, IConfiguration configuration, IHostEnvironment env)
     {
         _userService = userService;
         _configuration = configuration;
@@ -36,13 +33,14 @@ public sealed class UserController : ControllerBase
     {
         var token = await _userService.RegisterAsync(request, ct);
         Response.SetAuthCookie(token, _env.IsProduction());
-        return Ok(new AuthTokenResponse
+        var registerResponse = new AuthTokenResponse
         {
             Success = true,
             Message = "Đăng kí thành công",
             Data = token,
             Token = token
-        });
+        };
+        return Ok(registerResponse);
     }
 
     [HttpPost("login")]
@@ -51,13 +49,14 @@ public sealed class UserController : ControllerBase
     {
         var token = await _userService.LoginAsync(request, ct);
         Response.SetAuthCookie(token, _env.IsProduction());
-        return Ok(new AuthTokenResponse
+        var loginResponse = new AuthTokenResponse
         {
             Success = true,
             Message = "Đăng nhập thành công ",
             Data = token,
             Token = token
-        });
+        };
+        return Ok(loginResponse);
     }
 
     [HttpPost("logout")]
@@ -90,10 +89,7 @@ public sealed class UserController : ControllerBase
     [EnableRateLimiting("generalLimiter")]
     [Authorize(Policy = AuthPolicies.AuthenticatedUser)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateProfile(
-        [FromForm] UpdateProfileRequest request,
-        IFormFile? avatar,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateProfile([FromForm] UpdateProfileRequest request, IFormFile? avatar, CancellationToken ct)
     {
         var payload = avatar.ToUploadedPayload();
         if (payload is not null)
@@ -119,13 +115,14 @@ public sealed class UserController : ControllerBase
         }
 
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        Response.Cookies.Append("google_oauth_state", state, new CookieOptions
+        var cookieOptions = new CookieOptions
         {
             HttpOnly = true,
             Secure = _env.IsProduction(),
             SameSite = SameSiteMode.Lax,
             MaxAge = TimeSpan.FromMinutes(10)
-        });
+        };
+        Response.Cookies.Append("google_oauth_state", state, cookieOptions);
 
         var callbackUrl = $"{Request.Scheme}://{Request.Host}/api/user/auth/google/callback";
         var authUrl = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -223,10 +220,7 @@ public sealed class UserController : ControllerBase
 
     [HttpPost("reset-password/{token}")]
     [EnableRateLimiting("authLimiter")]
-    public async Task<IActionResult> ResetPassword(
-        string token,
-        [FromBody] ResetPasswordRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> ResetPassword(string token, [FromBody] ResetPasswordRequest request, CancellationToken ct)
     {
         var newPassword = !string.IsNullOrEmpty(request.NewPassword) ? request.NewPassword : request.Password ?? string.Empty;
         await _userService.ResetPasswordAsync(token, newPassword, ct);

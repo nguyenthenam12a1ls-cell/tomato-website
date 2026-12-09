@@ -12,10 +12,15 @@ public sealed class SettingRepository : ISettingRepository
 {
     private readonly TomatoDbContext _db;
 
-    public SettingRepository(TomatoDbContext db) => _db = db;
+    public SettingRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<IReadOnlyList<SystemSetting>> FindAllAsync(CancellationToken ct = default) =>
-        await _db.SystemSettings.AsNoTracking().OrderBy(s => s.Key).ToListAsync(ct);
+    public async Task<IReadOnlyList<SystemSetting>> FindAllAsync(CancellationToken ct = default)
+    {
+        return await _db.SystemSettings.AsNoTracking().OrderBy(s => s.Key).ToListAsync(ct);
+    }
 
     public async Task<SystemSetting> UpsertSettingAsync(string key, string value, string description, CancellationToken ct = default)
     {

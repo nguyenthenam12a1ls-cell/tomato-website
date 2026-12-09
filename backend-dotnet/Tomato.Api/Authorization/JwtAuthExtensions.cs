@@ -16,9 +16,7 @@ public static class AuthPolicies
 
 public static class JwtAuthExtensions
 {
-    public static IServiceCollection AddTomatoAuthentication(
-        this IServiceCollection services,
-        IConfiguration configuration)
+    public static IServiceCollection AddTomatoAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer();
@@ -104,7 +102,8 @@ public static class JwtAuthExtensions
                             {
                                 identity.RemoveClaim(existingRole);
                             }
-                            identity.AddClaim(new Claim(ClaimTypes.Role, snapshot.Role));
+                            var claim2 = new Claim(ClaimTypes.Role, snapshot.Role);
+                            identity.AddClaim(claim2);
 
                             if (string.Equals(snapshot.Role, UserRoles.Merchant, StringComparison.OrdinalIgnoreCase))
                             {
@@ -113,7 +112,8 @@ public static class JwtAuthExtensions
                                     context.HttpContext.RequestAborted);
                                 if (restaurantId.HasValue)
                                 {
-                                    identity.AddClaim(new Claim("restaurantId", restaurantId.Value.ToString()));
+                                    var claim = new Claim("restaurantId", restaurantId.Value.ToString());
+                                    identity.AddClaim(claim);
                                 }
                             }
                         }

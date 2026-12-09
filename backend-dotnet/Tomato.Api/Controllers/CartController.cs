@@ -17,7 +17,10 @@ public sealed class CartController : ControllerBase
 {
     private readonly ICartService _cartService;
 
-    public CartController(ICartService cartService) => _cartService = cartService;
+    public CartController(ICartService cartService)
+    {
+        _cartService = cartService;
+    }
 
     [HttpPost("add")]
     public async Task<IActionResult> AddToCart([FromBody] CartItemMutationRequest request, CancellationToken ct)

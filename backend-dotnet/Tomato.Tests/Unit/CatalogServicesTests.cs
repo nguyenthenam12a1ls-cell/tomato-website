@@ -78,7 +78,8 @@ public sealed class CatalogServicesTests
             .ReturnsAsync((IReadOnlyList<FlashSale> entries, CancellationToken _) => entries);
 
         var svc = new FlashSaleService(repo.Object, cache.Object, audit.Object);
-        var result = await svc.RotateRandomFlashSalesAsync(8, 8, new ActorContext(1, UserRoles.Admin));
+        var actorContext = new ActorContext(1, UserRoles.Admin);
+        var result = await svc.RotateRandomFlashSalesAsync(8, 8, actorContext);
 
         result.Rotated.Should().BeTrue();
         savedBatch.Should().NotBeNull();
@@ -120,8 +121,9 @@ public sealed class CatalogServicesTests
 
         await FluentActions.Invoking(() => svc.LoginAsync(new LoginRequest { Email = "active@tomato.vn", Password = "Wrong" }))
             .Should().ThrowAsync<UnauthorizedDomainException>();
+        var loginRequest = new LoginRequest { Email = "active@tomato.vn", Password = "Pass@123" };
 
-        var loginToken = await svc.LoginAsync(new LoginRequest { Email = "active@tomato.vn", Password = "Pass@123" });
+        var loginToken = await svc.LoginAsync(loginRequest);
         loginToken.Should().NotBeNullOrWhiteSpace();
 
         var resetToken = jwt.GeneratePasswordResetToken(3);
@@ -146,14 +148,16 @@ public sealed class CatalogServicesTests
             });
 
         var svc = new RestaurantService(repo.Object, geo, storage.Object, cache.Object, audit.Object);
+        var nearbyRestaurantsQuery = new NearbyRestaurantsQuery { Lat = 21.0285, Lng = 105.8542, Radius = "10" };
 
-        var nearbyRes = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Lat = 21.0285, Lng = 105.8542, Radius = "10" });
+        var nearbyRes = await svc.GetNearbyRestaurantsAsync(nearbyRestaurantsQuery);
         nearbyRes.NearbyCount.Should().Be(1);
         nearbyRes.FallbackToAll.Should().BeFalse();
         nearbyRes.Restaurants[0].Name.Should().Be("Near");
         nearbyRes.Restaurants[0].EstimatedDeliveryTime.Should().NotBeNullOrWhiteSpace();
+        var nearbyRestaurantsQuery2 = new NearbyRestaurantsQuery { Lat = 16.0544, Lng = 108.2022, Radius = "1" };
 
-        var fallbackRes = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Lat = 16.0544, Lng = 108.2022, Radius = "1" });
+        var fallbackRes = await svc.GetNearbyRestaurantsAsync(nearbyRestaurantsQuery2);
         fallbackRes.NearbyCount.Should().Be(0);
         fallbackRes.FallbackToAll.Should().BeTrue();
         fallbackRes.Restaurants.Should().HaveCount(2);
@@ -199,11 +203,13 @@ public sealed class CatalogServicesTests
         collections.First(c => c.Key == "late-night").RestaurantCount.Should().Be(1);
         collections.First(c => c.Key == "healthy").RestaurantCount.Should().Be(1);
         collections.First(c => c.Key == "fast-food").RestaurantCount.Should().Be(1);
+        var nearbyRestaurantsQuery = new NearbyRestaurantsQuery { Collection = "breakfast" };
 
-        var breakfastOnly = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Collection = "breakfast" });
+        var breakfastOnly = await svc.GetNearbyRestaurantsAsync(nearbyRestaurantsQuery);
         breakfastOnly.Restaurants.Should().ContainSingle(r => r.Name == "Morning Pho");
+        var nearbyRestaurantsQuery2 = new NearbyRestaurantsQuery { Collection = "late-night" };
 
-        var lateNightOnly = await svc.GetNearbyRestaurantsAsync(new NearbyRestaurantsQuery { Collection = "late-night" });
+        var lateNightOnly = await svc.GetNearbyRestaurantsAsync(nearbyRestaurantsQuery2);
         lateNightOnly.Restaurants.Should().ContainSingle(r => r.Name == "Midnight Burger");
     }
 
@@ -215,16 +221,20 @@ public sealed class CatalogServicesTests
         var audit = new Mock<IAuditLogRepository>();
         var storage = new Mock<IFileStorageService>();
         var geo = new NominatimGeoClient();
+        var restaurant = new Restaurant { Id = 1, Name = "Test Bistro", ApprovalStatus = ApprovalStatuses.Approved };
 
         repo.Setup(r => r.FindByIdAsync(1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Restaurant { Id = 1, Name = "Test Bistro", ApprovalStatus = ApprovalStatuses.Approved });
+            .ReturnsAsync(restaurant);
+        var food = new Food { Id = 10, Name = "Top Rated Dish", Price = 100000, Category = "Main", RestaurantId = 1 };
+        var food2 = new Food { Id = 11, Name = "Best Seller Dish", Price = 80000, Category = "Main", RestaurantId = 1 };
+        var food3 = new Food { Id = 12, Name = "Fallback Dish", Price = 90000, Category = "Side", RestaurantId = 1 };
 
         repo.Setup(r => r.FindFoodsWithStatsByRestaurantIdAsync(1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<RestaurantFoodStatRow>
             {
-                new(new Food { Id = 10, Name = "Top Rated Dish", Price = 100000, Category = "Main", RestaurantId = 1 }, SoldCount: 2, AverageRating: 5.0, ReviewCount: 4),
-                new(new Food { Id = 11, Name = "Best Seller Dish", Price = 80000, Category = "Main", RestaurantId = 1 }, SoldCount: 15, AverageRating: 4.2, ReviewCount: 5),
-                new(new Food { Id = 12, Name = "Fallback Dish", Price = 90000, Category = "Side", RestaurantId = 1 }, SoldCount: 0, AverageRating: 0, ReviewCount: 0)
+                new(food, SoldCount: 2, AverageRating: 5.0, ReviewCount: 4),
+                new(food2, SoldCount: 15, AverageRating: 4.2, ReviewCount: 5),
+                new(food3, SoldCount: 0, AverageRating: 0, ReviewCount: 0)
             });
 
         var svc = new RestaurantService(repo.Object, geo, storage.Object, cache.Object, audit.Object);
@@ -298,26 +308,29 @@ public sealed class CatalogServicesTests
             .ReturnsAsync([foods[0].Restaurant!, foods[1].Restaurant!]);
 
         var svc = new FoodService(foodRepo.Object, restRepo.Object, flashSaleSvc.Object, storage.Object, cache.Object, audit.Object);
+        var foodQueryRequest = new FoodQueryRequest { Search = "Bistro" };
 
         // Search by restaurant name
-        var byRest = await svc.GetFoodsAsync(new FoodQueryRequest { Search = "Bistro" });
+        var byRest = await svc.GetFoodsAsync(foodQueryRequest);
         byRest.Items.Should().ContainSingle(f => f.Id == 1);
-
-        // Filter by rating, delivery time & deals
-        var smartFiltered = await svc.GetFoodsAsync(new FoodQueryRequest
+        var foodQueryRequest2 = new FoodQueryRequest
         {
             MinRating = 4.5,
             MaxDeliveryMinutes = 30,
             OnlyDeals = true
-        });
-        smartFiltered.Items.Should().ContainSingle(f => f.Id == 1);
+        };
 
-        // Filter vegetarian + max price
-        var vegFiltered = await svc.GetFoodsAsync(new FoodQueryRequest
+        // Filter by rating, delivery time & deals
+        var smartFiltered = await svc.GetFoodsAsync(foodQueryRequest2);
+        smartFiltered.Items.Should().ContainSingle(f => f.Id == 1);
+        var foodQueryRequest3 = new FoodQueryRequest
         {
             IsVegetarian = true,
             MaxPrice = 12
-        });
+        };
+
+        // Filter vegetarian + max price
+        var vegFiltered = await svc.GetFoodsAsync(foodQueryRequest3);
         vegFiltered.Items.Should().ContainSingle(f => f.Id == 2);
 
         // Suggestions match dishes, restaurants, and ingredients

@@ -10,7 +10,10 @@ public sealed class WishlistService : IWishlistService
 {
     private readonly IWishlistRepository _wishlistRepository;
 
-    public WishlistService(IWishlistRepository wishlistRepository) => _wishlistRepository = wishlistRepository;
+    public WishlistService(IWishlistRepository wishlistRepository)
+    {
+        _wishlistRepository = wishlistRepository;
+    }
 
     public async Task<WishlistToggleResult> ToggleWishlistAsync(int userId, int foodId, CancellationToken ct = default)
     {

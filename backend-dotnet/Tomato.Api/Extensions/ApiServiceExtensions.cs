@@ -55,19 +55,21 @@ public static class ApiServiceExtensions
                     .ToList();
 
                 var message = errors.Count > 0 ? string.Join("; ", errors) : "Dữ liệu đầu vào không hợp lệ";
-                return new BadRequestObjectResult(new ApiErrorResponse
+                var apiErrorResponse = new ApiErrorResponse
                 {
                     Success = false,
                     Status = "fail",
                     Message = message
-                });
+                };
+                return new BadRequestObjectResult(apiErrorResponse);
             };
         })
         .AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
             options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.AllowReadingFromString;
-            options.JsonSerializerOptions.Converters.Add(new NullableDateTimeEmptyStringConverter());
+            var nullableDateTimeEmptyStringConverter = new NullableDateTimeEmptyStringConverter();
+            options.JsonSerializerOptions.Converters.Add(nullableDateTimeEmptyStringConverter);
         });
 
         services.AddValidatorsFromAssembly(typeof(Tomato.Application.DependencyInjection).Assembly);
@@ -115,19 +117,22 @@ public static class ApiServiceExtensions
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(options =>
         {
-            options.SwaggerDoc("v1", new OpenApiInfo
+            var openApiInfo = new OpenApiInfo
             {
                 Title = "Tomato Platform API (.NET 10)",
                 Version = "v1",
                 Description = "ASP.NET Core Web API migrated from Node.js/Express backend"
-            });
+            };
+            options.SwaggerDoc("v1", openApiInfo);
         });
 
         return services;
     }
 
-    private static string ResolveClientIp(HttpContext context) =>
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    private static string ResolveClientIp(HttpContext context)
+    {
+        return context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
 
     private sealed class NullableDateTimeEmptyStringConverter : JsonConverter<DateTime?>
     {

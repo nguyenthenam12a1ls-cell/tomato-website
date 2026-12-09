@@ -40,13 +40,7 @@ public sealed class SmtpEmailClient : IEmailClient
         await TrySendAsync(toEmail, "Yêu cầu đặt lại mật khẩu của bạn", html, ct);
     }
 
-    public async Task SendOrderConfirmationEmailAsync(
-        string toEmail,
-        int orderId,
-        double amount,
-        string currency,
-        string paymentMethod,
-        CancellationToken ct = default)
+    public async Task SendOrderConfirmationEmailAsync(string toEmail, int orderId, double amount, string currency, string paymentMethod, CancellationToken ct = default)
     {
         var html = $@"
             <div style=""font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eeeeee; border-radius: 10px; overflow: hidden;"">

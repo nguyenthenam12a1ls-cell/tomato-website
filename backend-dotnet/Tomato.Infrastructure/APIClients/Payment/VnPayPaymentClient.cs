@@ -16,9 +16,12 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
     private const double UsdToVndRate = 25000.0;
     private readonly IConfiguration _configuration;
 
-    public string MethodName => PaymentMethods.VnPay;
+    public string MethodName { get { return PaymentMethods.VnPay; } }
 
-    public VnPayPaymentClient(IConfiguration configuration) => _configuration = configuration;
+    public VnPayPaymentClient(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
 
     public Task<PaymentInitiationResult> InitiatePaymentAsync(PaymentInitiationRequest request, CancellationToken ct = default)
     {
@@ -62,24 +65,31 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
         var signData = BuildQueryString(vnpParams);
         var signature = ComputeHmacSha512(secretKey, signData);
         var paymentUrl = $"{vnpUrl}?{signData}&vnp_SecureHash={signature}";
-
-        return Task.FromResult(new PaymentInitiationResult(
+        var paymentInitiationResult = new PaymentInitiationResult(
             true,
             PaymentMethods.VnPay,
             paymentUrl,
             null,
             amountVnd,
-            null));
+            null);
+
+        return Task.FromResult(paymentInitiationResult);
     }
 
-    public Task<bool> VerifySessionPaidAsync(string sessionId, CancellationToken ct = default) =>
-        Task.FromResult(false);
+    public Task<bool> VerifySessionPaidAsync(string sessionId, CancellationToken ct = default)
+    {
+        return Task.FromResult(false);
+    }
 
-    public Task<string?> TryGetReusableCheckoutUrlAsync(string sessionId, CancellationToken ct = default) =>
-        Task.FromResult<string?>(null);
+    public Task<string?> TryGetReusableCheckoutUrlAsync(string sessionId, CancellationToken ct = default)
+    {
+        return Task.FromResult<string?>(null);
+    }
 
-    public Task<PaymentRefundResult> RefundAsync(string sessionId, double? amountUsd = null, CancellationToken ct = default) =>
+    public Task<PaymentRefundResult> RefundAsync(string sessionId, double? amountUsd = null, CancellationToken ct = default)
+    {
         throw new BusinessRuleException("VNPay chưa hỗ trợ hoàn tiền tự động qua API");
+    }
 
     public bool VerifyReturnSignature(IReadOnlyDictionary<string, string> queryParams)
     {
@@ -128,8 +138,10 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private static string BuildQueryString(SortedDictionary<string, string> sortedParams) =>
-        string.Join("&", sortedParams
+    private static string BuildQueryString(SortedDictionary<string, string> sortedParams)
+    {
+        return string.Join("&", sortedParams
             .Where(kv => !string.IsNullOrEmpty(kv.Value))
             .Select(kv => $"{WebUtility.UrlEncode(kv.Key)}={WebUtility.UrlEncode(kv.Value)}"));
+    }
 }

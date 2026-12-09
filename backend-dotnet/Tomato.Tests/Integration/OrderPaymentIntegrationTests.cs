@@ -207,7 +207,8 @@ public sealed class OrderPaymentIntegrationTests : IClassFixture<WebApplicationF
     [Fact]
     public async Task VnpayFailedVerify_ShouldDeleteOrderRestoreStockAndDecrementVoucherUsedCount()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var tempEmail = $"phase2_vnp_{Guid.NewGuid():N}@tomato.vn";
 
         using var scope = _factory.Services.CreateScope();
@@ -226,8 +227,7 @@ public sealed class OrderPaymentIntegrationTests : IClassFixture<WebApplicationF
         try
         {
             var token = await RegisterTempUserAsync(client, tempEmail);
-
-            var placeRes = await client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/order/place")
+            var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "/api/order/place")
             {
                 Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) },
                 Content = JsonContent.Create(new
@@ -252,7 +252,9 @@ public sealed class OrderPaymentIntegrationTests : IClassFixture<WebApplicationF
                         new { id = sampleFood.Id, name = sampleFood.Name, price = sampleFood.Price, quantity = 2 }
                     }
                 })
-            });
+            };
+
+            var placeRes = await client.SendAsync(httpRequestMessage);
             placeRes.StatusCode.Should().Be(HttpStatusCode.OK);
 
             string paymentUrl;
@@ -264,13 +266,14 @@ public sealed class OrderPaymentIntegrationTests : IClassFixture<WebApplicationF
 
             var userRow = await db.Users.AsNoTracking().FirstAsync(u => u.Email == tempEmail);
             var createdOrder = await db.Orders.AsNoTracking().FirstAsync(o => o.UserId == userRow.Id);
-
-            // Fail verify -> deletes order, restores stock, decrements Voucher.UsedCount
-            var failVerifyRes = await client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/order/verify")
+            var httpRequestMessage2 = new HttpRequestMessage(HttpMethod.Post, "/api/order/verify")
             {
                 Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) },
                 Content = JsonContent.Create(new { orderId = createdOrder.Id, success = false })
-            });
+            };
+
+            // Fail verify -> deletes order, restores stock, decrements Voucher.UsedCount
+            var failVerifyRes = await client.SendAsync(httpRequestMessage2);
             failVerifyRes.StatusCode.Should().Be(HttpStatusCode.OK);
             using (var doc = JsonDocument.Parse(await failVerifyRes.Content.ReadAsStringAsync()))
             {

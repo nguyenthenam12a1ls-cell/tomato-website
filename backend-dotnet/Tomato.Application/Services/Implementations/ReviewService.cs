@@ -12,7 +12,10 @@ public sealed class ReviewService : IReviewService
 {
     private readonly IReviewRepository _reviewRepository;
 
-    public ReviewService(IReviewRepository reviewRepository) => _reviewRepository = reviewRepository;
+    public ReviewService(IReviewRepository reviewRepository)
+    {
+        _reviewRepository = reviewRepository;
+    }
 
     public async Task<ReviewDto> AddReviewAsync(int userId, AddReviewRequest request, CancellationToken ct = default)
     {
@@ -31,15 +34,16 @@ public sealed class ReviewService : IReviewService
         {
             throw new BusinessRuleException("Bạn chưa mua món này");
         }
-
-        var created = await _reviewRepository.CreateAsync(new Review
+        var review = new Review
         {
             UserId = userId,
             FoodId = request.FoodId,
             Rating = request.Rating,
             Comment = request.Comment.Trim(),
             CreatedAt = DateTime.UtcNow
-        }, ct);
+        };
+
+        var created = await _reviewRepository.CreateAsync(review, ct);
 
         return created.ToDto();
     }

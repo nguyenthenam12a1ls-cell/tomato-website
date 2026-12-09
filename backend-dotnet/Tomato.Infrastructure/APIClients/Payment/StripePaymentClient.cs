@@ -15,7 +15,7 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
     private readonly IConfiguration _configuration;
     private readonly HttpClient _httpClient;
 
-    public string MethodName => PaymentMethods.Stripe;
+    public string MethodName { get { return PaymentMethods.Stripe; } }
 
     public StripePaymentClient(IConfiguration configuration, HttpMessageHandler? testHandler = null)
     {
@@ -67,7 +67,10 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
     public async Task<bool> VerifySessionPaidAsync(string sessionId, CancellationToken ct = default)
     {
         using var doc = await RetrieveCheckoutSessionAsync(sessionId, ct);
-        if (doc is null) return false;
+        if (doc is null)
+        {
+            return false;
+        }
         return doc.RootElement.TryGetProperty("payment_status", out var statusEl) &&
                string.Equals(statusEl.GetString(), "paid", StringComparison.OrdinalIgnoreCase);
     }
@@ -77,7 +80,10 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
         try
         {
             using var doc = await RetrieveCheckoutSessionAsync(sessionId, ct);
-            if (doc is null) return null;
+            if (doc is null)
+            {
+                return null;
+            }
 
             var status = doc.RootElement.TryGetProperty("status", out var statusEl) ? statusEl.GetString() : null;
             var url = doc.RootElement.TryGetProperty("url", out var urlEl) ? urlEl.GetString() : null;
@@ -154,9 +160,18 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
         foreach (var part in signatureHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var kv = part.Split('=', 2);
-            if (kv.Length != 2) continue;
-            if (kv[0] == "t") timestamp = kv[1];
-            else if (kv[0] == "v1") signatures.Add(kv[1]);
+            if (kv.Length != 2)
+            {
+                continue;
+            }
+            if (kv[0] == "t")
+            {
+                timestamp = kv[1];
+            }
+            else if (kv[0] == "v1")
+{
+    signatures.Add(kv[1]);
+}
         }
 
         if (string.IsNullOrWhiteSpace(timestamp) || signatures.Count == 0 || !long.TryParse(timestamp, out var unixTs))
@@ -228,7 +243,10 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", GetSecretKey());
 
         using var res = await _httpClient.SendAsync(req, ct);
-        if (!res.IsSuccessStatusCode) return null;
+        if (!res.IsSuccessStatusCode)
+        {
+            return null;
+        }
         var body = await res.Content.ReadAsStringAsync(ct);
         return JsonDocument.Parse(body);
     }
@@ -292,5 +310,8 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
         }
     }
 
-    public void Dispose() => _httpClient.Dispose();
+    public void Dispose()
+    {
+        _httpClient.Dispose();
+    }
 }

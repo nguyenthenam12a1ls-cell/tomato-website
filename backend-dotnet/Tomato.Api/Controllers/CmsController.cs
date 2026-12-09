@@ -16,7 +16,10 @@ public sealed class CmsController : ControllerBase
 {
     private readonly ICmsService _cmsService;
 
-    public CmsController(ICmsService cmsService) => _cmsService = cmsService;
+    public CmsController(ICmsService cmsService)
+    {
+        _cmsService = cmsService;
+    }
 
     [HttpGet("pages")]
     public async Task<IActionResult> GetPublicPages(CancellationToken ct)
@@ -106,10 +109,7 @@ public sealed class CmsController : ControllerBase
 
     [HttpPut("admin/sections/{sectionKey}")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
-    public async Task<IActionResult> UpsertAdminSection(
-        string sectionKey,
-        [FromBody] UpsertHomeSectionRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> UpsertAdminSection(string sectionKey, [FromBody] UpsertHomeSectionRequest request, CancellationToken ct)
     {
         var saved = await _cmsService.UpsertSectionAsync(sectionKey, request, this.GetActorContext(), ct);
         return Ok(ApiResponse<HomeSectionDto>.Ok("Cập nhật section trang chủ thành công", saved));

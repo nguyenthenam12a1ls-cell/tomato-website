@@ -13,13 +13,20 @@ public sealed class VoucherRepository : IVoucherRepository
 {
     private readonly TomatoDbContext _db;
 
-    public VoucherRepository(TomatoDbContext db) => _db = db;
+    public VoucherRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<Voucher?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Vouchers.FirstOrDefaultAsync(v => v.Id == id, ct);
+    public async Task<Voucher?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Vouchers.FirstOrDefaultAsync(v => v.Id == id, ct);
+    }
 
-    public async Task<Voucher?> FindByCodeAsync(string code, CancellationToken ct = default) =>
-        await _db.Vouchers.AsNoTracking().FirstOrDefaultAsync(v => v.Code == code.ToUpperInvariant(), ct);
+    public async Task<Voucher?> FindByCodeAsync(string code, CancellationToken ct = default)
+    {
+        return await _db.Vouchers.AsNoTracking().FirstOrDefaultAsync(v => v.Code == code.ToUpperInvariant(), ct);
+    }
 
     public async Task<IReadOnlyList<Voucher>> FindActiveAsync(CancellationToken ct = default)
     {
@@ -31,8 +38,10 @@ public sealed class VoucherRepository : IVoucherRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Voucher>> FindAllAdminAsync(CancellationToken ct = default) =>
-        await _db.Vouchers.AsNoTracking().OrderByDescending(v => v.CreatedAt).ToListAsync(ct);
+    public async Task<IReadOnlyList<Voucher>> FindAllAdminAsync(CancellationToken ct = default)
+    {
+        return await _db.Vouchers.AsNoTracking().OrderByDescending(v => v.CreatedAt).ToListAsync(ct);
+    }
 
     public async Task<Voucher> CreateAsync(Voucher voucher, CancellationToken ct = default)
     {

@@ -13,16 +13,25 @@ public sealed class OrderRepository : IOrderRepository
 {
     private readonly TomatoDbContext _db;
 
-    public OrderRepository(TomatoDbContext db) => _db = db;
+    public OrderRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<Order?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct);
+    public async Task<Order?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, ct);
+    }
 
-    public async Task<Order?> FindByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.IdempotencyKey == idempotencyKey, ct);
+    public async Task<Order?> FindByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.IdempotencyKey == idempotencyKey, ct);
+    }
 
-    public async Task<Order?> FindByPaymentTransactionIdAsync(string transactionId, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.PaymentTransactionId == transactionId, ct);
+    public async Task<Order?> FindByPaymentTransactionIdAsync(string transactionId, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.PaymentTransactionId == transactionId, ct);
+    }
 
     public async Task<IReadOnlyList<Food>> FindFoodsWithActiveSaleByIdsAsync(IReadOnlyList<int> ids, CancellationToken ct = default)
     {
@@ -34,24 +43,26 @@ public sealed class OrderRepository : IOrderRepository
             .ToListAsync(ct);
     }
 
-    public async Task<Voucher?> FindVoucherByCodeAsync(string code, CancellationToken ct = default) =>
-        await _db.Vouchers.AsNoTracking().FirstOrDefaultAsync(v => v.Code == code.ToUpperInvariant(), ct);
+    public async Task<Voucher?> FindVoucherByCodeAsync(string code, CancellationToken ct = default)
+    {
+        return await _db.Vouchers.AsNoTracking().FirstOrDefaultAsync(v => v.Code == code.ToUpperInvariant(), ct);
+    }
 
-    public async Task<bool> HasUserUsedVoucherAsync(int voucherId, int userId, CancellationToken ct = default) =>
-        await _db.VoucherUsages.AsNoTracking().AnyAsync(vu => vu.VoucherId == voucherId && vu.UserId == userId, ct);
+    public async Task<bool> HasUserUsedVoucherAsync(int voucherId, int userId, CancellationToken ct = default)
+    {
+        return await _db.VoucherUsages.AsNoTracking().AnyAsync(vu => vu.VoucherId == voucherId && vu.UserId == userId, ct);
+    }
 
-    public async Task<Order> CreateOrderAndClearCartAsync(
-        Order order,
-        int userId,
-        int? voucherId = null,
-        int? voucherMaxUses = null,
-        CancellationToken ct = default)
+    public async Task<Order> CreateOrderAndClearCartAsync(Order order, int userId, int? voucherId = null, int? voucherMaxUses = null, CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
 
         foreach (var item in order.Items)
         {
-            if (!item.FoodId.HasValue) continue;
+            if (!item.FoodId.HasValue)
+            {
+                continue;
+            }
 
             var foodId = item.FoodId.Value;
             var qty = item.Quantity;
@@ -95,14 +106,15 @@ public sealed class OrderRepository : IOrderRepository
             {
                 throw new BusinessRuleException("Mã giảm giá đã hết lượt sử dụng");
             }
-
-            await _db.VoucherUsages.AddAsync(new VoucherUsage
+            var voucherUsage = new VoucherUsage
             {
                 VoucherId = vId,
                 UserId = userId,
                 OrderId = order.Id,
                 UsedAt = DateTime.UtcNow
-            }, ct);
+            };
+
+            await _db.VoucherUsages.AddAsync(voucherUsage, ct);
             await _db.SaveChangesAsync(ct);
         }
 
@@ -152,12 +164,14 @@ public sealed class OrderRepository : IOrderRepository
         return await query.Include(o => o.Items).OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Order>> FindRecentAsync(int limit = 10, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking()
+    public async Task<IReadOnlyList<Order>> FindRecentAsync(int limit = 10, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking()
             .Include(o => o.Items)
             .OrderByDescending(o => o.CreatedAt)
             .Take(limit)
             .ToListAsync(ct);
+    }
 
     public async Task<(bool Updated, Order? Order)> MarkPaidAtomicAsync(int orderId, string targetStatus, CancellationToken ct = default)
     {
@@ -193,11 +207,7 @@ public sealed class OrderRepository : IOrderRepository
         }
     }
 
-    public async Task<bool> UpdateStatusTransitionAsync(
-        int orderId,
-        string newStatus,
-        bool restoreStockAndVoucher,
-        CancellationToken ct = default)
+    public async Task<bool> UpdateStatusTransitionAsync(int orderId, string newStatus, bool restoreStockAndVoucher, CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
@@ -313,15 +323,14 @@ public sealed class OrderRepository : IOrderRepository
         return true;
     }
 
-    private async Task RestoreInventoryAndVoucherAsync(
-        int orderId,
-        IReadOnlyList<OrderItem> items,
-        IReadOnlyList<int> voucherIds,
-        CancellationToken ct)
+    private async Task RestoreInventoryAndVoucherAsync(int orderId, IReadOnlyList<OrderItem> items, IReadOnlyList<int> voucherIds, CancellationToken ct)
     {
         foreach (var item in items)
         {
-            if (!item.FoodId.HasValue) continue;
+            if (!item.FoodId.HasValue)
+            {
+                continue;
+            }
             var fId = item.FoodId.Value;
             var qty = item.Quantity;
             await _db.Foods
@@ -343,11 +352,9 @@ public sealed class OrderRepository : IOrderRepository
         }
     }
 
-    public async Task<IReadOnlyList<int>> FindExpiredUnpaidOnlineOrderIdsAsync(
-        DateTime cutoffUtc,
-        int batchSize = 50,
-        CancellationToken ct = default) =>
-        await _db.Orders
+    public async Task<IReadOnlyList<int>> FindExpiredUnpaidOnlineOrderIdsAsync(DateTime cutoffUtc, int batchSize = 50, CancellationToken ct = default)
+    {
+        return await _db.Orders
             .AsNoTracking()
             .Where(o => !o.Payment &&
                         o.PaymentStatus == PaymentStatuses.Pending &&
@@ -357,13 +364,16 @@ public sealed class OrderRepository : IOrderRepository
             .Take(batchSize)
             .Select(o => o.Id)
             .ToListAsync(ct);
+    }
 
-    public async Task<IReadOnlyList<Order>> FindPaidInRangeAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct = default) =>
-        await _db.Orders
+    public async Task<IReadOnlyList<Order>> FindPaidInRangeAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct = default)
+    {
+        return await _db.Orders
             .AsNoTracking()
             .Where(o => o.Payment && o.CreatedAt >= startUtc && o.CreatedAt <= endUtc)
             .OrderBy(o => o.CreatedAt)
             .ToListAsync(ct);
+    }
 
     public async Task<(int TotalOrders, int TotalUsers, double TotalRevenue)> GetStatsSummaryAsync(CancellationToken ct = default)
     {
@@ -377,9 +387,11 @@ public sealed class OrderRepository : IOrderRepository
         return (totalOrders, totalUsers, totalRevenue);
     }
 
-    public async Task<double> GetRevenueSumInRangeAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct = default) =>
-        await _db.Orders
+    public async Task<double> GetRevenueSumInRangeAsync(DateTime startUtc, DateTime endUtc, CancellationToken ct = default)
+    {
+        return await _db.Orders
             .Where(o => o.Payment && o.CreatedAt >= startUtc && o.CreatedAt <= endUtc)
             .Select(o => o.OriginalAmount ?? 0)
             .SumAsync(ct);
+    }
 }

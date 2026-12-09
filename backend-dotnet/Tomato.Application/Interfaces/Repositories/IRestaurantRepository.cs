@@ -18,8 +18,4 @@ public interface IRestaurantRepository
 
 public sealed record RestaurantWithCounts(Restaurant Restaurant, int FoodsCount, int OrdersCount);
 
-public sealed record RestaurantFoodStatRow(
-    Food Food,
-    int SoldCount,
-    double AverageRating,
-    int ReviewCount);
+public sealed record RestaurantFoodStatRow(Food Food, int SoldCount, double AverageRating, int ReviewCount);

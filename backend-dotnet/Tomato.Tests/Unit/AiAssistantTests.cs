@@ -21,9 +21,7 @@ public sealed class AiAssistantTests
             {
                 new() { Food = new Food { Category = "Noodles" } }
             });
-
-        repo.Setup(r => r.FindUserTastePreferenceAsync(10, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserTastePreference
+        var userTastePreference = new UserTastePreference
             {
                 UserId = 10,
                 SpicyTolerance = 1,
@@ -31,7 +29,10 @@ public sealed class AiAssistantTests
                 Allergens = "[\"peanut\"]",
                 DislikedIngredients = "[\"cilantro\"]",
                 PreferredDiets = "[\"high-protein\"]"
-            });
+            };
+
+        repo.Setup(r => r.FindUserTastePreferenceAsync(10, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(userTastePreference);
 
         repo.Setup(r => r.FindAvailableFoodsPoolAsync(40, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Food>
@@ -53,8 +54,9 @@ public sealed class AiAssistantTests
     public async Task ChatService_ShouldPreferAiThenCmsFaqThenDeterministicAssistantFallback()
     {
         var settings = new Mock<ISettingService>();
+        var runtimeSettingPublicDto = new RuntimeSettingPublicDto(2.0, 0.08, false, "1900 866 286", "Tomato Food Delivery");
         settings.Setup(s => s.GetRuntimeConfigAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new RuntimeSettingPublicDto(2.0, 0.08, false, "1900 866 286", "Tomato Food Delivery"));
+            .ReturnsAsync(runtimeSettingPublicDto);
 
         var cms = new Mock<ICmsService>();
         cms.Setup(c => c.GetPublicFaqsAsync(It.IsAny<CancellationToken>()))

@@ -6,7 +6,9 @@ namespace Tomato.Application.Mappings;
 
 public static class Phase2Mappings
 {
-    public static VoucherDto ToDto(this Voucher voucher) => new(
+    public static VoucherDto ToDto(this Voucher voucher)
+    {
+        return new(
         voucher.Id,
         voucher.Code,
         voucher.Discount,
@@ -17,8 +19,11 @@ public static class Phase2Mappings
         voucher.ExpiresAt,
         voucher.IsActive,
         voucher.CreatedAt);
+    }
 
-    public static WishlistItemDto ToDto(this Wishlist item) => new(
+    public static WishlistItemDto ToDto(this Wishlist item)
+    {
+        return new(
         item.Id,
         item.UserId,
         item.FoodId,
@@ -35,8 +40,11 @@ public static class Phase2Mappings
                 item.Food.RestaurantId,
                 item.Food.IsAvailable,
                 item.Food.StockQuantity));
+    }
 
-    public static ReviewDto ToDto(this Review review) => new(
+    public static ReviewDto ToDto(this Review review)
+    {
+        return new(
         review.Id,
         review.Rating,
         review.Comment,
@@ -46,8 +54,23 @@ public static class Phase2Mappings
         review.User is null
             ? null
             : new ReviewUserSummaryDto(review.User.Name, review.User.Avatar));
+    }
 
-    public static OrderDto ToDto(this Order order) => new(
+    public static OrderDto ToDto(this Order order)
+    {
+        var orderAddressDto = new OrderAddressDto
+        {
+            FirstName = order.FirstName,
+            LastName = order.LastName,
+            Email = order.Email,
+            Street = order.Street,
+            City = order.City,
+            State = order.State,
+            Zipcode = order.Zipcode,
+            Country = order.Country,
+            Phone = order.Phone
+        };
+        return new(
         order.Id,
         order.UserId,
         order.RestaurantId,
@@ -82,18 +105,7 @@ public static class Phase2Mappings
         order.Phone,
         order.CreatedAt,
         order.UpdatedAt,
-        new OrderAddressDto
-        {
-            FirstName = order.FirstName,
-            LastName = order.LastName,
-            Email = order.Email,
-            Street = order.Street,
-            City = order.City,
-            State = order.State,
-            Zipcode = order.Zipcode,
-            Country = order.Country,
-            Phone = order.Phone
-        },
+        orderAddressDto,
         order.Items.Select(i => new OrderItemDto(
             i.Id,
             i.OrderId,
@@ -107,4 +119,5 @@ public static class Phase2Mappings
             i.BasePrice > 0 ? i.BasePrice : i.FoodPrice,
             i.OptionsSummary,
             i.OptionsJson)).ToList());
+    }
 }

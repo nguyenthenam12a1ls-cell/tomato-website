@@ -57,7 +57,10 @@ public sealed class CartService : ICartService
 
     public async Task<CartResponse> GetCartAsync(int userId, CancellationToken ct = default)
     {
-        if (userId <= 0) throw new BusinessRuleException("ID không hợp lệ");
+        if (userId <= 0)
+        {
+            throw new BusinessRuleException("ID không hợp lệ");
+        }
         if (!await _cartRepository.UserExistsAsync(userId, ct))
         {
             throw new EntityNotFoundException("Không tìm thấy user");
@@ -135,15 +138,26 @@ public sealed class CartService : ICartService
         }
         if (root.TryGetProperty("preferences", out var prefEl) && prefEl.ValueKind == JsonValueKind.Object)
         {
-            if (prefEl.TryGetProperty("spiceLevel", out var sp)) sel.SpiceLevel = sp.GetString();
-            if (prefEl.TryGetProperty("sugarLevel", out var su)) sel.SugarLevel = su.GetString();
-            if (prefEl.TryGetProperty("iceLevel", out var ic)) sel.IceLevel = ic.GetString();
+            if (prefEl.TryGetProperty("spiceLevel", out var sp))
+            {
+                sel.SpiceLevel = sp.GetString();
+            }
+            if (prefEl.TryGetProperty("sugarLevel", out var su))
+            {
+                sel.SugarLevel = su.GetString();
+            }
+            if (prefEl.TryGetProperty("iceLevel", out var ic))
+            {
+                sel.IceLevel = ic.GetString();
+            }
             if (prefEl.TryGetProperty("excludedIngredients", out var ex) && ex.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in ex.EnumerateArray())
                 {
                     if (!string.IsNullOrWhiteSpace(item.GetString()))
+                    {
                         sel.ExcludedIngredients.Add(item.GetString()!);
+                    }
                 }
             }
         }
@@ -153,11 +167,17 @@ public sealed class CartService : ICartService
 
     private async Task EnsureUserAndFoodValidAsync(int userId, int foodId, CancellationToken ct)
     {
-        if (userId <= 0) throw new BusinessRuleException("ID không hợp lệ");
+        if (userId <= 0)
+        {
+            throw new BusinessRuleException("ID không hợp lệ");
+        }
         if (!await _cartRepository.UserExistsAsync(userId, ct))
         {
             throw new EntityNotFoundException("Không tìm thấy user");
         }
-        if (foodId <= 0) throw new BusinessRuleException("ID món ăn không hợp lệ");
+        if (foodId <= 0)
+        {
+            throw new BusinessRuleException("ID món ăn không hợp lệ");
+        }
     }
 }

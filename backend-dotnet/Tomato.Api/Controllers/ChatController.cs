@@ -13,7 +13,10 @@ public sealed class ChatController : ControllerBase
 {
     private readonly IChatService _chatService;
 
-    public ChatController(IChatService chatService) => _chatService = chatService;
+    public ChatController(IChatService chatService)
+    {
+        _chatService = chatService;
+    }
 
     [HttpPost("ask")]
     public async Task<IActionResult> AskChatbot([FromBody] ChatAskRequest? request, CancellationToken ct)

@@ -7,11 +7,14 @@ namespace Tomato.Application.Mappings;
 
 public static class Phase4Mappings
 {
-    public static DateTime? ToUtc(this DateTime? value) => value.HasValue
+    public static DateTime? ToUtc(this DateTime? value)
+    {
+        return value.HasValue
         ? value.Value.Kind == DateTimeKind.Unspecified
             ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
             : value.Value.ToUniversalTime()
         : null;
+    }
 
     public static AdminOrderDto ToAdminDto(this AdminOrderListRow row)
     {
@@ -57,7 +60,9 @@ public static class Phase4Mappings
             row.Restaurant);
     }
 
-    public static BannerDto ToDto(this Banner b) => new(
+    public static BannerDto ToDto(this Banner b)
+    {
+        return new(
         b.Id,
         b.Title,
         b.Subtitle,
@@ -72,8 +77,11 @@ public static class Phase4Mappings
         b.OrderIndex,
         b.CreatedAt,
         b.UpdatedAt);
+    }
 
-    public static CampaignDto ToDto(this Campaign c) => new(
+    public static CampaignDto ToDto(this Campaign c)
+    {
+        return new(
         c.Id,
         c.Name,
         c.Slug,
@@ -84,8 +92,11 @@ public static class Phase4Mappings
         c.BannerId,
         c.CreatedAt,
         c.UpdatedAt);
+    }
 
-    public static CmsPageDto ToDto(this CmsPage p) => new(
+    public static CmsPageDto ToDto(this CmsPage p)
+    {
+        return new(
         p.Id,
         p.Slug,
         p.Title,
@@ -97,8 +108,11 @@ public static class Phase4Mappings
         p.SeoDescription,
         p.CreatedAt,
         p.UpdatedAt);
+    }
 
-    public static HomeSectionDto ToDto(this HomeSection s) => new(
+    public static HomeSectionDto ToDto(this HomeSection s)
+    {
+        return new(
         s.Id,
         s.SectionKey,
         s.Title,
@@ -108,8 +122,11 @@ public static class Phase4Mappings
         s.IsVisible,
         s.OrderIndex,
         s.UpdatedAt);
+    }
 
-    public static FaqItemDto ToDto(this FaqItem f) => new(
+    public static FaqItemDto ToDto(this FaqItem f)
+    {
+        return new(
         f.Id,
         f.Question,
         f.Answer,
@@ -119,8 +136,11 @@ public static class Phase4Mappings
         f.PublishedAt,
         f.CreatedAt,
         f.UpdatedAt);
+    }
 
-    public static SupportTicketDto ToDto(this SupportTicket t) => new(
+    public static SupportTicketDto ToDto(this SupportTicket t)
+    {
+        return new(
         t.Id,
         t.Type,
         t.UserId,
@@ -137,10 +157,14 @@ public static class Phase4Mappings
         t.ResolvedAt,
         t.CreatedAt,
         t.UpdatedAt);
+    }
 
     public static object ParseConfigObject(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return new Dictionary<string, object>();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return new Dictionary<string, object>();
+        }
         try
         {
             return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(raw) ?? new Dictionary<string, JsonElement>();

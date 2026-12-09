@@ -61,11 +61,7 @@ public sealed class RestaurantController : ControllerBase
     [HttpPost("apply")]
     [Authorize(Policy = AuthPolicies.AuthenticatedUser)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> ApplyPartner(
-        [FromForm] ApplyPartnerRequest request,
-        IFormFile? image,
-        IFormFile? logo,
-        CancellationToken ct)
+    public async Task<IActionResult> ApplyPartner([FromForm] ApplyPartnerRequest request, IFormFile? image, IFormFile? logo, CancellationToken ct)
     {
         var imagePayload = image.ToUploadedPayload();
         var logoPayload = logo.ToUploadedPayload();
@@ -82,8 +78,14 @@ public sealed class RestaurantController : ControllerBase
         }
         finally
         {
-            if (imagePayload is not null) await imagePayload.Content.DisposeAsync();
-            if (logoPayload is not null) await logoPayload.Content.DisposeAsync();
+            if (imagePayload is not null)
+            {
+                await imagePayload.Content.DisposeAsync();
+            }
+            if (logoPayload is not null)
+            {
+                await logoPayload.Content.DisposeAsync();
+            }
         }
     }
 
@@ -98,11 +100,7 @@ public sealed class RestaurantController : ControllerBase
     [HttpPost("add")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> AddRestaurant(
-        [FromForm] CreateRestaurantRequest request,
-        IFormFile? image,
-        IFormFile? logo,
-        CancellationToken ct)
+    public async Task<IActionResult> AddRestaurant([FromForm] CreateRestaurantRequest request, IFormFile? image, IFormFile? logo, CancellationToken ct)
     {
         var imagePayload = image.ToUploadedPayload();
         var logoPayload = logo.ToUploadedPayload();
@@ -118,19 +116,21 @@ public sealed class RestaurantController : ControllerBase
         }
         finally
         {
-            if (imagePayload is not null) await imagePayload.Content.DisposeAsync();
-            if (logoPayload is not null) await logoPayload.Content.DisposeAsync();
+            if (imagePayload is not null)
+            {
+                await imagePayload.Content.DisposeAsync();
+            }
+            if (logoPayload is not null)
+            {
+                await logoPayload.Content.DisposeAsync();
+            }
         }
     }
 
     [HttpPost("update")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateRestaurant(
-        [FromForm] UpdateRestaurantRequest request,
-        IFormFile? image,
-        IFormFile? logo,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateRestaurant([FromForm] UpdateRestaurantRequest request, IFormFile? image, IFormFile? logo, CancellationToken ct)
     {
         var imagePayload = image.ToUploadedPayload();
         var logoPayload = logo.ToUploadedPayload();
@@ -146,8 +146,14 @@ public sealed class RestaurantController : ControllerBase
         }
         finally
         {
-            if (imagePayload is not null) await imagePayload.Content.DisposeAsync();
-            if (logoPayload is not null) await logoPayload.Content.DisposeAsync();
+            if (imagePayload is not null)
+            {
+                await imagePayload.Content.DisposeAsync();
+            }
+            if (logoPayload is not null)
+            {
+                await logoPayload.Content.DisposeAsync();
+            }
         }
     }
 

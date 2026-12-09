@@ -17,8 +17,10 @@ public sealed class RecommendationController : ControllerBase
 {
     private readonly IRecommendationService _recommendationService;
 
-    public RecommendationController(IRecommendationService recommendationService) =>
+    public RecommendationController(IRecommendationService recommendationService)
+    {
         _recommendationService = recommendationService;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetRecommendations(CancellationToken ct)
@@ -35,9 +37,7 @@ public sealed class RecommendationController : ControllerBase
     }
 
     [HttpPut("preferences")]
-    public async Task<IActionResult> UpdateTastePreference(
-        [FromBody] UpdateTastePreferenceRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateTastePreference([FromBody] UpdateTastePreferenceRequest request, CancellationToken ct)
     {
         var updated = await _recommendationService.UpdateTastePreferenceAsync(this.GetCurrentUserId(), request, ct);
         return Ok(ApiResponse<TastePreferenceDto>.Ok("Cập nhật khẩu vị ăn uống thành công", updated));

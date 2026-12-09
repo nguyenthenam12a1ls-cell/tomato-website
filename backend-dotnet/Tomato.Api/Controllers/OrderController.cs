@@ -177,7 +177,9 @@ public sealed class OrderController : ControllerBase
         return Ok(ApiResponse<YearlyRevenueResponseDto>.Ok("Thành công", data));
     }
 
-    private static bool ParseSuccessFlag(object? value) => value switch
+    private static bool ParseSuccessFlag(object? value)
+    {
+        return value switch
     {
         bool b => b,
         JsonElement je when je.ValueKind == JsonValueKind.True => true,
@@ -185,4 +187,5 @@ public sealed class OrderController : ControllerBase
         string s => string.Equals(s, "true", StringComparison.OrdinalIgnoreCase),
         _ => false
     };
+    }
 }

@@ -30,7 +30,8 @@ public sealed class MerchantIntegrationTests : IClassFixture<WebApplicationFacto
     [Fact]
     public async Task MerchantPortal11Endpoints_ShouldSupportOwnOperationsAndBlockCrossTenantIdor()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var suffix = Guid.NewGuid().ToString("N")[..8];
 
         using var scope = _factory.Services.CreateScope();
@@ -99,8 +100,10 @@ public sealed class MerchantIntegrationTests : IClassFixture<WebApplicationFacto
 
             using (var form = new MultipartFormDataContent())
             {
-                form.Add(new StringContent("09:00-23:00"), "hours");
-                form.Add(new StringContent("true"), "isOpen");
+                var stringContent = new StringContent("09:00-23:00");
+                form.Add(stringContent, "hours");
+                var stringContent2 = new StringContent("true");
+                form.Add(stringContent2, "isOpen");
                 using var req = new HttpRequestMessage(HttpMethod.Put, "/api/merchant/restaurant");
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenA);
                 req.Content = form;
@@ -110,10 +113,14 @@ public sealed class MerchantIntegrationTests : IClassFixture<WebApplicationFacto
             // 3. Create, List, Update, Inventory on Food A
             using (var form = new MultipartFormDataContent())
             {
-                form.Add(new StringContent($"Dish A {suffix}"), "name");
-                form.Add(new StringContent("Delicious A"), "description");
-                form.Add(new StringContent("11.5"), "price");
-                form.Add(new StringContent("Noodles"), "category");
+                var stringContent = new StringContent($"Dish A {suffix}");
+                form.Add(stringContent, "name");
+                var stringContent2 = new StringContent("Delicious A");
+                form.Add(stringContent2, "description");
+                var stringContent3 = new StringContent("11.5");
+                form.Add(stringContent3, "price");
+                var stringContent4 = new StringContent("Noodles");
+                form.Add(stringContent4, "category");
                 var img = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
                 img.Headers.ContentType = new MediaTypeHeaderValue("image/png");
                 form.Add(img, "image", "merch-food.png");
@@ -183,11 +190,26 @@ public sealed class MerchantIntegrationTests : IClassFixture<WebApplicationFacto
         }
         finally
         {
-            if (createdFoodId.HasValue) await db.Foods.Where(f => f.Id == createdFoodId.Value).ExecuteDeleteAsync();
-            if (foodB is not null) await db.Foods.Where(f => f.Id == foodB.Id).ExecuteDeleteAsync();
-            if (orderB is not null) await db.Orders.Where(o => o.Id == orderB.Id).ExecuteDeleteAsync();
-            if (restA is not null) await db.Restaurants.Where(r => r.Id == restA.Id).ExecuteDeleteAsync();
-            if (restB is not null) await db.Restaurants.Where(r => r.Id == restB.Id).ExecuteDeleteAsync();
+            if (createdFoodId.HasValue)
+            {
+                await db.Foods.Where(f => f.Id == createdFoodId.Value).ExecuteDeleteAsync();
+            }
+            if (foodB is not null)
+            {
+                await db.Foods.Where(f => f.Id == foodB.Id).ExecuteDeleteAsync();
+            }
+            if (orderB is not null)
+            {
+                await db.Orders.Where(o => o.Id == orderB.Id).ExecuteDeleteAsync();
+            }
+            if (restA is not null)
+            {
+                await db.Restaurants.Where(r => r.Id == restA.Id).ExecuteDeleteAsync();
+            }
+            if (restB is not null)
+            {
+                await db.Restaurants.Where(r => r.Id == restB.Id).ExecuteDeleteAsync();
+            }
 
             var userIds = new[] { merchantA?.Id, merchantB?.Id, orphanMerchant?.Id }.Where(id => id.HasValue).Select(id => id!.Value).ToList();
             if (userIds.Count > 0)

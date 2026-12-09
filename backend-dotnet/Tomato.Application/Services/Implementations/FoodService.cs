@@ -22,13 +22,7 @@ public sealed class FoodService : IFoodService
     private readonly ICacheService _cache;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public FoodService(
-        IFoodRepository foodRepository,
-        IRestaurantRepository restaurantRepository,
-        IFlashSaleService flashSaleService,
-        IFileStorageService fileStorage,
-        ICacheService cache,
-        IAuditLogRepository auditLogRepository)
+    public FoodService(IFoodRepository foodRepository, IRestaurantRepository restaurantRepository, IFlashSaleService flashSaleService, IFileStorageService fileStorage, ICacheService cache, IAuditLogRepository auditLogRepository)
     {
         _foodRepository = foodRepository;
         _restaurantRepository = restaurantRepository;
@@ -38,11 +32,7 @@ public sealed class FoodService : IFoodService
         _auditLogRepository = auditLogRepository;
     }
 
-    public async Task<FoodDto> CreateFoodAsync(
-        AddFoodRequest request,
-        UploadedFilePayload? imageFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<FoodDto> CreateFoodAsync(AddFoodRequest request, UploadedFilePayload? imageFile, ActorContext actor, CancellationToken ct = default)
     {
         if (imageFile is null)
         {
@@ -250,14 +240,15 @@ public sealed class FoodService : IFoodService
             var total = filteredList.Count;
             var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
             var items = filteredList.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
-
-            return new FoodListResult(items, new PaginationMeta
+            var paginationMeta = new PaginationMeta
             {
                 Page = currentPage,
                 Limit = pageSize,
                 Total = total,
                 TotalPages = totalPages
-            });
+            };
+
+            return new FoodListResult(items, paginationMeta);
         }
 
         return new FoodListResult(filteredList, null);
@@ -350,11 +341,7 @@ public sealed class FoodService : IFoodService
         return food.ToFoodDto();
     }
 
-    public async Task<FoodDto> UpdateFoodAsync(
-        UpdateFoodRequest request,
-        UploadedFilePayload? imageFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<FoodDto> UpdateFoodAsync(UpdateFoodRequest request, UploadedFilePayload? imageFile, ActorContext actor, CancellationToken ct = default)
     {
         if (!request.Id.HasValue || request.Id.Value <= 0)
         {
@@ -374,10 +361,22 @@ public sealed class FoodService : IFoodService
             existing.Image = savedImage;
         }
 
-        if (request.Name is not null) existing.Name = request.Name.Trim();
-        if (request.Description is not null) existing.Description = request.Description.Trim();
-        if (request.Price.HasValue) existing.Price = request.Price.Value;
-        if (request.Category is not null) existing.Category = request.Category.Trim();
+        if (request.Name is not null)
+        {
+            existing.Name = request.Name.Trim();
+        }
+        if (request.Description is not null)
+        {
+            existing.Description = request.Description.Trim();
+        }
+        if (request.Price.HasValue)
+        {
+            existing.Price = request.Price.Value;
+        }
+        if (request.Category is not null)
+        {
+            existing.Category = request.Category.Trim();
+        }
 
         if (request.RestaurantId is not null)
         {
@@ -395,13 +394,34 @@ public sealed class FoodService : IFoodService
             }
         }
 
-        if (request.SpicyLevel.HasValue) existing.SpicyLevel = request.SpicyLevel.Value;
-        if (request.IsVegetarian.HasValue) existing.IsVegetarian = request.IsVegetarian.Value;
-        if (request.Calories.HasValue) existing.Calories = request.Calories.Value;
-        if (request.StockQuantity.HasValue) existing.StockQuantity = Math.Max(0, request.StockQuantity.Value);
-        if (request.IsAvailable.HasValue) existing.IsAvailable = request.IsAvailable.Value;
-        if (request.DietaryTags is not null) existing.DietaryTags = JsonArrayHelper.NormalizeTagStorageString(request.DietaryTags);
-        if (request.Allergens is not null) existing.Allergens = JsonArrayHelper.NormalizeTagStorageString(request.Allergens);
+        if (request.SpicyLevel.HasValue)
+        {
+            existing.SpicyLevel = request.SpicyLevel.Value;
+        }
+        if (request.IsVegetarian.HasValue)
+        {
+            existing.IsVegetarian = request.IsVegetarian.Value;
+        }
+        if (request.Calories.HasValue)
+        {
+            existing.Calories = request.Calories.Value;
+        }
+        if (request.StockQuantity.HasValue)
+        {
+            existing.StockQuantity = Math.Max(0, request.StockQuantity.Value);
+        }
+        if (request.IsAvailable.HasValue)
+        {
+            existing.IsAvailable = request.IsAvailable.Value;
+        }
+        if (request.DietaryTags is not null)
+        {
+            existing.DietaryTags = JsonArrayHelper.NormalizeTagStorageString(request.DietaryTags);
+        }
+        if (request.Allergens is not null)
+        {
+            existing.Allergens = JsonArrayHelper.NormalizeTagStorageString(request.Allergens);
+        }
 
         existing.UpdatedAt = DateTime.UtcNow;
 

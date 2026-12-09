@@ -50,10 +50,11 @@ public sealed class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task CookieAuthenticatedUnsafeRequest_WithoutOrigin_ShouldBeRejectedWith403Csrf()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions
         {
             HandleCookies = false
-        });
+        };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
 
         using var req = new HttpRequestMessage(HttpMethod.Post, "/api/health/csrf-probe");
         req.Headers.Add("Cookie", "token=dummy-jwt-token");

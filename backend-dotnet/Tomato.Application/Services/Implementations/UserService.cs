@@ -18,12 +18,7 @@ public sealed class UserService : IUserService
     private readonly IEmailClient _emailClient;
     private readonly IFileStorageService _fileStorage;
 
-    public UserService(
-        IUserRepository userRepository,
-        IPasswordHasher passwordHasher,
-        IJwtTokenGenerator jwtTokenGenerator,
-        IEmailClient emailClient,
-        IFileStorageService fileStorage)
+    public UserService(IUserRepository userRepository, IPasswordHasher passwordHasher, IJwtTokenGenerator jwtTokenGenerator, IEmailClient emailClient, IFileStorageService fileStorage)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
@@ -119,7 +114,7 @@ public sealed class UserService : IUserService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _userRepository.CreateAsync(new User
+        var user2 = new User
         {
             GoogleId = payload.GoogleId,
             Name = string.IsNullOrWhiteSpace(payload.DisplayName) ? payload.Email : payload.DisplayName.Trim(),
@@ -129,7 +124,8 @@ public sealed class UserService : IUserService
             Status = UserStatuses.Active,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _userRepository.CreateAsync(user2, ct);
 
         return _jwtTokenGenerator.GenerateToken(created.Id, created.Role);
     }
@@ -150,11 +146,7 @@ public sealed class UserService : IUserService
         return user.ToProfileDto();
     }
 
-    public async Task<IReadOnlyDictionary<string, object?>> UpdateProfileAsync(
-        int userId,
-        UpdateProfileRequest request,
-        UploadedFilePayload? avatarFile,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, object?>> UpdateProfileAsync(int userId, UpdateProfileRequest request, UploadedFilePayload? avatarFile, CancellationToken ct = default)
     {
         var user = await _userRepository.FindByIdAsync(userId, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy user");
@@ -163,7 +155,10 @@ public sealed class UserService : IUserService
 
         void ApplyField(string key, string? incoming, Action<string> setter)
         {
-            if (incoming is null) return;
+            if (incoming is null)
+            {
+                return;
+            }
             setter(incoming);
             changed[key] = incoming;
         }

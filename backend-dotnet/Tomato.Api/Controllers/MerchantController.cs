@@ -17,7 +17,10 @@ public sealed class MerchantController : ControllerBase
 {
     private readonly IMerchantService _merchantService;
 
-    public MerchantController(IMerchantService merchantService) => _merchantService = merchantService;
+    public MerchantController(IMerchantService merchantService)
+    {
+        _merchantService = merchantService;
+    }
 
     [HttpGet("restaurant")]
     public async Task<IActionResult> GetMerchantRestaurant(CancellationToken ct)
@@ -31,11 +34,7 @@ public sealed class MerchantController : ControllerBase
 
     [HttpPut("restaurant")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateMerchantRestaurant(
-        [FromForm] UpdateMerchantRestaurantRequest request,
-        IFormFile? image,
-        IFormFile? logo,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateMerchantRestaurant([FromForm] UpdateMerchantRestaurantRequest request, IFormFile? image, IFormFile? logo, CancellationToken ct)
     {
         var imagePayload = image.ToUploadedPayload();
         var logoPayload = logo.ToUploadedPayload();
@@ -52,8 +51,14 @@ public sealed class MerchantController : ControllerBase
         }
         finally
         {
-            if (imagePayload is not null) await imagePayload.Content.DisposeAsync();
-            if (logoPayload is not null) await logoPayload.Content.DisposeAsync();
+            if (imagePayload is not null)
+            {
+                await imagePayload.Content.DisposeAsync();
+            }
+            if (logoPayload is not null)
+            {
+                await logoPayload.Content.DisposeAsync();
+            }
         }
     }
 
@@ -66,10 +71,7 @@ public sealed class MerchantController : ControllerBase
 
     [HttpPost("foods")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> CreateMerchantFood(
-        [FromForm] AddFoodRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> CreateMerchantFood([FromForm] AddFoodRequest request, IFormFile? image, CancellationToken ct)
     {
         var payload = image.ToUploadedPayload();
         try
@@ -84,17 +86,16 @@ public sealed class MerchantController : ControllerBase
         }
         finally
         {
-            if (payload is not null) await payload.Content.DisposeAsync();
+            if (payload is not null)
+            {
+                await payload.Content.DisposeAsync();
+            }
         }
     }
 
     [HttpPut("foods/{id}")]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateMerchantFood(
-        string id,
-        [FromForm] UpdateFoodRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateMerchantFood(string id, [FromForm] UpdateFoodRequest request, IFormFile? image, CancellationToken ct)
     {
         var parsedId = int.TryParse(id, out var num) ? num : -1;
         var payload = image.ToUploadedPayload();
@@ -111,15 +112,15 @@ public sealed class MerchantController : ControllerBase
         }
         finally
         {
-            if (payload is not null) await payload.Content.DisposeAsync();
+            if (payload is not null)
+            {
+                await payload.Content.DisposeAsync();
+            }
         }
     }
 
     [HttpPatch("foods/{id}/inventory")]
-    public async Task<IActionResult> UpdateMerchantFoodInventory(
-        string id,
-        [FromBody] UpdateMerchantInventoryRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateMerchantFoodInventory(string id, [FromBody] UpdateMerchantInventoryRequest request, CancellationToken ct)
     {
         var parsedId = int.TryParse(id, out var num) ? num : -1;
         var updated = await _merchantService.UpdateFoodInventoryAsync(
@@ -151,10 +152,7 @@ public sealed class MerchantController : ControllerBase
     }
 
     [HttpPatch("orders/{id}/status")]
-    public async Task<IActionResult> UpdateMerchantOrderStatus(
-        string id,
-        [FromBody] UpdateMerchantOrderStatusRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateMerchantOrderStatus(string id, [FromBody] UpdateMerchantOrderStatusRequest request, CancellationToken ct)
     {
         var parsedId = int.TryParse(id, out var num) ? num : -1;
         var updated = await _merchantService.UpdateOrderStatusAsync(

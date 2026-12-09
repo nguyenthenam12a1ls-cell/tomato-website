@@ -16,7 +16,10 @@ public sealed class CampaignController : ControllerBase
 {
     private readonly ICampaignService _campaignService;
 
-    public CampaignController(ICampaignService campaignService) => _campaignService = campaignService;
+    public CampaignController(ICampaignService campaignService)
+    {
+        _campaignService = campaignService;
+    }
 
     [HttpGet("active")]
     public async Task<IActionResult> ListActiveCampaigns(CancellationToken ct)

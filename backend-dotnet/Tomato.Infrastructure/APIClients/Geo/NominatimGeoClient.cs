@@ -88,7 +88,13 @@ public sealed class NominatimGeoClient : IGeoClient, IDisposable
         }
     }
 
-    private static double ToRadians(double degrees) => degrees * Math.PI / 180.0;
+    private static double ToRadians(double degrees)
+    {
+        return degrees * Math.PI / 180.0;
+    }
 
-    public void Dispose() => _httpClient.Dispose();
+    public void Dispose()
+    {
+        _httpClient.Dispose();
+    }
 }

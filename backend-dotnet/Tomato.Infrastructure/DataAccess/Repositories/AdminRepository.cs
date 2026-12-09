@@ -12,17 +12,27 @@ public sealed partial class AdminRepository : IAdminRepository
 {
     private readonly TomatoDbContext _db;
 
-    public AdminRepository(TomatoDbContext db) => _db = db;
+    public AdminRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<User?> FindUserByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Users.AsNoTracking().Include(u => u.Restaurant).FirstOrDefaultAsync(u => u.Id == id, ct);
+    public async Task<User?> FindUserByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Users.AsNoTracking().Include(u => u.Restaurant).FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
 
-    public async Task<(IReadOnlyList<AdminUserListRow> Items, int Total)> FindUsersPaginatedAsync(
-        int page, int limit, string? search, string? role, string? status, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<AdminUserListRow> Items, int Total)> FindUsersPaginatedAsync(int page, int limit, string? search, string? role, string? status, CancellationToken ct = default)
     {
         var query = _db.Users.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(role)) query = query.Where(u => u.Role == role);
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(u => u.Status == status);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            query = query.Where(u => u.Role == role);
+        }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(u => u.Status == status);
+        }
         if (!string.IsNullOrWhiteSpace(search))
         {
             var q = search.Trim().ToLower();
@@ -70,14 +80,17 @@ public sealed partial class AdminRepository : IAdminRepository
         return new AdminUserActionDto(user.Id, user.Name, user.Email, user.Role, user.Status);
     }
 
-    public async Task<Restaurant?> FindRestaurantByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+    public async Task<Restaurant?> FindRestaurantByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
+    }
 
-    public async Task<Restaurant?> FindRestaurantByOwnerIdAsync(int ownerId, CancellationToken ct = default) =>
-        await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.OwnerId == ownerId, ct);
+    public async Task<Restaurant?> FindRestaurantByOwnerIdAsync(int ownerId, CancellationToken ct = default)
+    {
+        return await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.OwnerId == ownerId, ct);
+    }
 
-    public async Task<AdminAssignedRestaurantDto> AssignRestaurantOwnerTxAsync(
-        int restaurantId, int? ownerId, bool promoteToMerchant, CancellationToken ct = default)
+    public async Task<AdminAssignedRestaurantDto> AssignRestaurantOwnerTxAsync(int restaurantId, int? ownerId, bool promoteToMerchant, CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
@@ -97,8 +110,7 @@ public sealed partial class AdminRepository : IAdminRepository
         return await LoadAssignedRestaurantDtoAsync(restaurantId, ct);
     }
 
-    public async Task<AdminAssignedRestaurantDto> UpdatePartnerApprovalTxAsync(
-        int restaurantId, string approvalStatus, string rejectionReason, int? ownerId, bool approve, CancellationToken ct = default)
+    public async Task<AdminAssignedRestaurantDto> UpdatePartnerApprovalTxAsync(int restaurantId, string approvalStatus, string rejectionReason, int? ownerId, bool approve, CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
@@ -114,7 +126,10 @@ public sealed partial class AdminRepository : IAdminRepository
         restaurant.ApprovalStatus = approvalStatus;
         restaurant.RejectionReason = approve ? string.Empty : rejectionReason.Trim();
         restaurant.IsOpen = approve;
-        if (approve) restaurant.ApprovedAt = now;
+        if (approve)
+        {
+            restaurant.ApprovedAt = now;
+        }
         restaurant.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
@@ -122,13 +137,21 @@ public sealed partial class AdminRepository : IAdminRepository
         return await LoadAssignedRestaurantDtoAsync(restaurantId, ct);
     }
 
-    public async Task<(IReadOnlyList<AdminOrderListRow> Items, int Total)> FindOrdersPaginatedAsync(
-        int page, int limit, string? search, string? status, string? paymentStatus, string? paymentMethod, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<AdminOrderListRow> Items, int Total)> FindOrdersPaginatedAsync(int page, int limit, string? search, string? status, string? paymentStatus, string? paymentMethod, CancellationToken ct = default)
     {
         var query = _db.Orders.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(o => o.Status == status);
-        if (!string.IsNullOrWhiteSpace(paymentStatus)) query = query.Where(o => o.PaymentStatus == paymentStatus);
-        if (!string.IsNullOrWhiteSpace(paymentMethod)) query = query.Where(o => o.PaymentMethod == paymentMethod);
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(o => o.Status == status);
+        }
+        if (!string.IsNullOrWhiteSpace(paymentStatus))
+        {
+            query = query.Where(o => o.PaymentStatus == paymentStatus);
+        }
+        if (!string.IsNullOrWhiteSpace(paymentMethod))
+        {
+            query = query.Where(o => o.PaymentMethod == paymentMethod);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -163,8 +186,10 @@ public sealed partial class AdminRepository : IAdminRepository
         return (items, total);
     }
 
-    public async Task<Order?> FindOrderByIdAsync(int orderId, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, ct);
+    public async Task<Order?> FindOrderByIdAsync(int orderId, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, ct);
+    }
 
     public async Task<bool> TryBeginRefundAsync(int orderId, CancellationToken ct = default)
     {
@@ -189,21 +214,23 @@ public sealed partial class AdminRepository : IAdminRepository
                 .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), ct);
     }
 
-    public async Task<Order> UpdateOrderPaymentStatusAsync(
-        int orderId,
-        string paymentStatus,
-        bool isPaid,
-        string? refundReason = null,
-        double? refundedAmount = null,
-        DateTime? refundedAt = null,
-        CancellationToken ct = default)
+    public async Task<Order> UpdateOrderPaymentStatusAsync(int orderId, string paymentStatus, bool isPaid, string? refundReason = null, double? refundedAmount = null, DateTime? refundedAt = null, CancellationToken ct = default)
     {
         var order = await _db.Orders.Include(o => o.Items).FirstAsync(o => o.Id == orderId, ct);
         order.PaymentStatus = paymentStatus;
         order.Payment = isPaid;
-        if (refundReason is not null) order.RefundReason = refundReason;
-        if (refundedAmount.HasValue) order.RefundedAmount = refundedAmount;
-        if (refundedAt.HasValue) order.RefundedAt = refundedAt;
+        if (refundReason is not null)
+        {
+            order.RefundReason = refundReason;
+        }
+        if (refundedAmount.HasValue)
+        {
+            order.RefundedAmount = refundedAmount;
+        }
+        if (refundedAt.HasValue)
+        {
+            order.RefundedAt = refundedAt;
+        }
         order.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(ct);
@@ -225,8 +252,7 @@ public sealed partial class AdminRepository : IAdminRepository
             paidCount, pendingCount, refundedCount, failedCount, Math.Round(totalPaidUsd, 2, MidpointRounding.AwayFromZero));
     }
 
-    public async Task<(IReadOnlyList<AdminReviewListRow> Items, int Total)> FindReviewsPaginatedAsync(
-        int page, int limit, string? search, int? rating, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<AdminReviewListRow> Items, int Total)> FindReviewsPaginatedAsync(int page, int limit, string? search, int? rating, CancellationToken ct = default)
     {
         var query = _db.Reviews.AsNoTracking();
         if (rating.HasValue && rating.Value > 0)
@@ -267,8 +293,10 @@ public sealed partial class AdminRepository : IAdminRepository
         return (items, total);
     }
 
-    public async Task<Review?> FindReviewByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Reviews.FirstOrDefaultAsync(r => r.Id == id, ct);
+    public async Task<Review?> FindReviewByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Reviews.FirstOrDefaultAsync(r => r.Id == id, ct);
+    }
 
     public async Task DeleteReviewByIdAsync(Review review, CancellationToken ct = default)
     {
@@ -304,9 +332,15 @@ public sealed partial class AdminRepository : IAdminRepository
 
         void AddRef(string? filename, string label)
         {
-            if (string.IsNullOrWhiteSpace(filename)) return;
+            if (string.IsNullOrWhiteSpace(filename))
+            {
+                return;
+            }
             var key = Path.GetFileName(filename.Trim());
-            if (string.IsNullOrWhiteSpace(key)) return;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                return;
+            }
             if (!map.TryGetValue(key, out var list))
             {
                 list = [];
@@ -318,7 +352,10 @@ public sealed partial class AdminRepository : IAdminRepository
         try
         {
             var foods = await _db.Foods.AsNoTracking().Select(f => new { f.Name, f.Image }).ToListAsync(ct);
-            foreach (var f in foods) AddRef(f.Image, $"Food: {f.Name}");
+            foreach (var f in foods)
+            {
+                AddRef(f.Image, $"Food: {f.Name}");
+            }
 
             var restaurants = await _db.Restaurants.AsNoTracking().Select(r => new { r.Name, r.Image, r.Logo }).ToListAsync(ct);
             foreach (var r in restaurants)
@@ -328,10 +365,16 @@ public sealed partial class AdminRepository : IAdminRepository
             }
 
             var banners = await _db.Banners.AsNoTracking().Select(b => new { b.Title, b.Image }).ToListAsync(ct);
-            foreach (var b in banners) AddRef(b.Image, $"Banner: {b.Title}");
+            foreach (var b in banners)
+            {
+                AddRef(b.Image, $"Banner: {b.Title}");
+            }
 
             var users = await _db.Users.AsNoTracking().Where(u => u.Avatar != "").Select(u => new { u.Id, u.Avatar }).ToListAsync(ct);
-            foreach (var u in users) AddRef(u.Avatar, $"User Avatar #{u.Id}");
+            foreach (var u in users)
+            {
+                AddRef(u.Avatar, $"User Avatar #{u.Id}");
+            }
         }
         catch
         {

@@ -91,10 +91,7 @@ public static class FoodCustomizationCalculator
         return new FoodCustomizationConfigDto(DefaultSizes, toppings, prefs);
     }
 
-    public static ResolvedFoodCustomizationDto ResolveAndPrice(
-        Food food,
-        double baseEffectivePrice,
-        FoodCustomizationSelectionRequest? selection)
+    public static ResolvedFoodCustomizationDto ResolveAndPrice(Food food, double baseEffectivePrice, FoodCustomizationSelectionRequest? selection)
     {
         var config = GetConfigForFood(food);
         var requestedSizeCode = string.IsNullOrWhiteSpace(selection?.SizeCode)
@@ -172,10 +169,22 @@ public static class FoodCustomizationCalculator
         {
             summaryParts.Add("Topping: " + string.Join(", ", resolvedToppings.Select(t => t.Label)));
         }
-        if (spice is not null) summaryParts.Add(spice);
-        if (sugar is not null) summaryParts.Add($"Đường {sugar}");
-        if (ice is not null) summaryParts.Add(ice);
-        if (excluded.Count > 0) summaryParts.Add("Không: " + string.Join(", ", excluded));
+        if (spice is not null)
+        {
+            summaryParts.Add(spice);
+        }
+        if (sugar is not null)
+        {
+            summaryParts.Add($"Đường {sugar}");
+        }
+        if (ice is not null)
+        {
+            summaryParts.Add(ice);
+        }
+        if (excluded.Count > 0)
+        {
+            summaryParts.Add("Không: " + string.Join(", ", excluded));
+        }
 
         var optionsSummary = string.Join(" · ", summaryParts);
 
@@ -211,8 +220,10 @@ public static class FoodCustomizationCalculator
             optionsJson);
     }
 
-    private static string? CleanPreference(string? val) =>
-        string.IsNullOrWhiteSpace(val) ? null : val.Trim();
+    private static string? CleanPreference(string? val)
+    {
+        return string.IsNullOrWhiteSpace(val) ? null : val.Trim();
+    }
 
     private static string ComputeShortHash(string input)
     {

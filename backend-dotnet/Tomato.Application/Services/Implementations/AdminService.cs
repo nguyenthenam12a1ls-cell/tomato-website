@@ -37,12 +37,7 @@ public sealed class AdminService : IAdminService
     private readonly IPaymentClientFactory _paymentClientFactory;
     private readonly ICacheService _cache;
 
-    public AdminService(
-        IAdminRepository adminRepository,
-        IAuditLogRepository auditLogRepository,
-        IAuditLogQueryRepository auditLogQueryRepository,
-        IPaymentClientFactory paymentClientFactory,
-        ICacheService cache)
+    public AdminService(IAdminRepository adminRepository, IAuditLogRepository auditLogRepository, IAuditLogQueryRepository auditLogQueryRepository, IPaymentClientFactory paymentClientFactory, ICacheService cache)
     {
         _adminRepository = adminRepository;
         _auditLogRepository = auditLogRepository;
@@ -75,8 +70,14 @@ public sealed class AdminService : IAdminService
 
     public async Task<AdminUserActionDto> UpdateUserRoleAsync(int actorId, int targetUserId, string newRole, CancellationToken ct = default)
     {
-        if (targetUserId <= 0) throw new BusinessRuleException("ID người dùng không hợp lệ");
-        if (!AllowedRoles.Contains(newRole)) throw new BusinessRuleException("Vai trò không hợp lệ");
+        if (targetUserId <= 0)
+        {
+            throw new BusinessRuleException("ID người dùng không hợp lệ");
+        }
+        if (!AllowedRoles.Contains(newRole))
+        {
+            throw new BusinessRuleException("Vai trò không hợp lệ");
+        }
         if (actorId == targetUserId && newRole != UserRoles.Admin)
         {
             throw new BusinessRuleException("Không thể tự hạ quyền Quản trị viên của chính mình");
@@ -101,8 +102,14 @@ public sealed class AdminService : IAdminService
 
     public async Task<AdminUserActionDto> UpdateUserStatusAsync(int actorId, int targetUserId, string newStatus, CancellationToken ct = default)
     {
-        if (targetUserId <= 0) throw new BusinessRuleException("ID người dùng không hợp lệ");
-        if (!AllowedUserStatuses.Contains(newStatus)) throw new BusinessRuleException("Trạng thái tài khoản không hợp lệ");
+        if (targetUserId <= 0)
+        {
+            throw new BusinessRuleException("ID người dùng không hợp lệ");
+        }
+        if (!AllowedUserStatuses.Contains(newStatus))
+        {
+            throw new BusinessRuleException("Trạng thái tài khoản không hợp lệ");
+        }
         if (actorId == targetUserId && newStatus == UserStatuses.Blocked)
         {
             throw new BusinessRuleException("Không thể tự khóa tài khoản Quản trị viên của chính mình");
@@ -127,7 +134,10 @@ public sealed class AdminService : IAdminService
 
     public async Task<AdminAssignedRestaurantDto> AssignRestaurantOwnerAsync(int actorId, int restaurantId, int? ownerId, CancellationToken ct = default)
     {
-        if (restaurantId <= 0) throw new BusinessRuleException("ID nhà hàng không hợp lệ");
+        if (restaurantId <= 0)
+        {
+            throw new BusinessRuleException("ID nhà hàng không hợp lệ");
+        }
 
         var restaurant = await _adminRepository.FindRestaurantByIdAsync(restaurantId, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy nhà hàng");
@@ -177,13 +187,12 @@ public sealed class AdminService : IAdminService
         return updated;
     }
 
-    public async Task<AdminAssignedRestaurantDto> ReviewPartnerApprovalAsync(
-        int actorId,
-        int restaurantId,
-        ReviewPartnerApprovalRequest request,
-        CancellationToken ct = default)
+    public async Task<AdminAssignedRestaurantDto> ReviewPartnerApprovalAsync(int actorId, int restaurantId, ReviewPartnerApprovalRequest request, CancellationToken ct = default)
     {
-        if (restaurantId <= 0) throw new BusinessRuleException("ID nhà hàng không hợp lệ");
+        if (restaurantId <= 0)
+        {
+            throw new BusinessRuleException("ID nhà hàng không hợp lệ");
+        }
         if (!AllowedApprovals.Contains(request.Decision))
         {
             throw new BusinessRuleException("Trạng thái phê duyệt không hợp lệ");
@@ -229,7 +238,10 @@ public sealed class AdminService : IAdminService
 
     public async Task<OrderDto> UpdateOrderPaymentStatusAsync(int actorId, int orderId, string paymentStatus, CancellationToken ct = default)
     {
-        if (orderId <= 0) throw new BusinessRuleException("ID đơn hàng không hợp lệ");
+        if (orderId <= 0)
+        {
+            throw new BusinessRuleException("ID đơn hàng không hợp lệ");
+        }
         if (!AllowedPaymentStatuses.Contains(paymentStatus))
         {
             throw new BusinessRuleException("Trạng thái thanh toán không hợp lệ");
@@ -255,7 +267,10 @@ public sealed class AdminService : IAdminService
 
     public async Task<AdminRefundResultDto> RefundOrderAsync(int actorId, int orderId, RefundOrderRequest request, CancellationToken ct = default)
     {
-        if (orderId <= 0) throw new BusinessRuleException("ID đơn hàng không hợp lệ");
+        if (orderId <= 0)
+        {
+            throw new BusinessRuleException("ID đơn hàng không hợp lệ");
+        }
 
         var order = await _adminRepository.FindOrderByIdAsync(orderId, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy đơn hàng");
@@ -353,7 +368,10 @@ public sealed class AdminService : IAdminService
 
     public async Task DeleteReviewAsync(int actorId, int reviewId, CancellationToken ct = default)
     {
-        if (reviewId <= 0) throw new BusinessRuleException("ID đánh giá không hợp lệ");
+        if (reviewId <= 0)
+        {
+            throw new BusinessRuleException("ID đánh giá không hợp lệ");
+        }
         var existing = await _adminRepository.FindReviewByIdAsync(reviewId, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy đánh giá");
 
@@ -402,8 +420,14 @@ public sealed class AdminService : IAdminService
                 (ord.Payment || ord.PaymentStatus == PaymentStatuses.Paid || ord.Status == OrderStatuses.Delivered);
             var usdVal = ord.OriginalAmount ?? 0;
 
-            if (ord.Status == OrderStatuses.Delivered) deliveredOrders++;
-            if (isCancelled) cancelledOrders++;
+            if (ord.Status == OrderStatuses.Delivered)
+            {
+                deliveredOrders++;
+            }
+            if (isCancelled)
+            {
+                cancelledOrders++;
+            }
 
             if (isPaidOrDelivered)
             {
@@ -415,8 +439,14 @@ public sealed class AdminService : IAdminService
             if (ord.RestaurantId.HasValue && map.TryGetValue(ord.RestaurantId.Value, out var entry))
             {
                 entry.TotalOrders++;
-                if (ord.Status == OrderStatuses.Delivered) entry.DeliveredOrders++;
-                if (isCancelled) entry.CancelledOrders++;
+                if (ord.Status == OrderStatuses.Delivered)
+                {
+                    entry.DeliveredOrders++;
+                }
+                if (isCancelled)
+                {
+                    entry.CancelledOrders++;
+                }
                 if (isPaidOrDelivered)
                 {
                     entry.GmvUsd = Math.Round(entry.GmvUsd + usdVal, 2, MidpointRounding.AwayFromZero);
@@ -428,16 +458,17 @@ public sealed class AdminService : IAdminService
         }
 
         var ratePct = totalOrders > 0 ? Math.Round((cancelledOrders / (double)totalOrders) * 100.0, 1, MidpointRounding.AwayFromZero) : 0;
-
-        return new BusinessAnalyticsResponseDto(
-            targetYear,
-            new BusinessAnalyticsSummaryDto(
+        var businessAnalyticsSummaryDto = new BusinessAnalyticsSummaryDto(
                 totalOrders,
                 deliveredOrders,
                 cancelledOrders,
                 ratePct,
                 Math.Round(grossRevenue, 2, MidpointRounding.AwayFromZero),
-                Math.Round(platformCommission, 2, MidpointRounding.AwayFromZero)),
+                Math.Round(platformCommission, 2, MidpointRounding.AwayFromZero));
+
+        return new BusinessAnalyticsResponseDto(
+            targetYear,
+            businessAnalyticsSummaryDto,
             quarterly.Select((rev, i) => new QuarterlyRevenuePointDto($"Q{i + 1}", Math.Round(rev, 2, MidpointRounding.AwayFromZero))).ToList(),
             map.Values
                 .OrderByDescending(x => x.GmvUsd)
@@ -447,13 +478,16 @@ public sealed class AdminService : IAdminService
             raw.TopDishes.Select(d => new MerchantTopDishDto(d.FoodName, d.TotalQuantity)).ToList());
     }
 
-    private static PaginationMeta BuildMeta(int page, int limit, int total) => new()
+    private static PaginationMeta BuildMeta(int page, int limit, int total)
+    {
+        return new()
     {
         Page = page,
         Limit = limit,
         Total = total,
         TotalPages = Math.Max(1, (int)Math.Ceiling(total / (double)limit))
     };
+    }
 
     private sealed class MutableRestaurantBreakdown(int restaurantId, string restaurantName, double commissionRate)
     {

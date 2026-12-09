@@ -12,7 +12,10 @@ public sealed class FlashSaleRepository : IFlashSaleRepository
 {
     private readonly TomatoDbContext _db;
 
-    public FlashSaleRepository(TomatoDbContext db) => _db = db;
+    public FlashSaleRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<IReadOnlyList<FlashSale>> FindActiveWithFoodAsync(CancellationToken ct = default)
     {
@@ -25,14 +28,18 @@ public sealed class FlashSaleRepository : IFlashSaleRepository
             .ToListAsync(ct);
     }
 
-    public async Task<Food?> FindFoodByIdAsync(int foodId, CancellationToken ct = default) =>
-        await _db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == foodId, ct);
+    public async Task<Food?> FindFoodByIdAsync(int foodId, CancellationToken ct = default)
+    {
+        return await _db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == foodId, ct);
+    }
 
-    public async Task<IReadOnlyList<Food>> FindAvailableFoodsAsync(CancellationToken ct = default) =>
-        await _db.Foods
+    public async Task<IReadOnlyList<Food>> FindAvailableFoodsAsync(CancellationToken ct = default)
+    {
+        return await _db.Foods
             .AsNoTracking()
             .Where(f => f.IsAvailable && f.StockQuantity > 0)
             .ToListAsync(ct);
+    }
 
     public async Task<FlashSale> CreateWithFoodAsync(FlashSale flashSale, CancellationToken ct = default)
     {
@@ -55,8 +62,10 @@ public sealed class FlashSaleRepository : IFlashSaleRepository
         return await FindActiveWithFoodAsync(ct);
     }
 
-    public async Task<FlashSale?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.FlashSales.FirstOrDefaultAsync(fs => fs.Id == id, ct);
+    public async Task<FlashSale?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.FlashSales.FirstOrDefaultAsync(fs => fs.Id == id, ct);
+    }
 
     public async Task DeleteAsync(FlashSale flashSale, CancellationToken ct = default)
     {

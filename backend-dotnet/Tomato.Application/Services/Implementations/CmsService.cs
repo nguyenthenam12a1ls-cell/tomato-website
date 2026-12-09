@@ -155,8 +155,11 @@ public sealed partial class CmsService : ICmsService
 
         foreach (var p in DefaultPages)
         {
-            if (pageSlugs.Contains(p.Slug)) continue;
-            await _cmsRepository.CreatePageAsync(new CmsPage
+            if (pageSlugs.Contains(p.Slug))
+            {
+                continue;
+            }
+            var cmsPage = new CmsPage
             {
                 Slug = p.Slug,
                 Title = p.Title,
@@ -167,21 +170,28 @@ public sealed partial class CmsService : ICmsService
                 SeoDescription = p.SeoDescription,
                 CreatedAt = now,
                 UpdatedAt = now
-            }, ct);
+            };
+            await _cmsRepository.CreatePageAsync(cmsPage, ct);
             createdCount++;
         }
 
         foreach (var s in DefaultSections)
         {
-            if (sectionKeys.Contains(s.SectionKey)) continue;
+            if (sectionKeys.Contains(s.SectionKey))
+            {
+                continue;
+            }
             await _cmsRepository.UpsertSectionAsync(s.SectionKey, s.Title, s.Subtitle, s.ConfigJson, s.IsVisible, s.OrderIndex, ct);
             createdCount++;
         }
 
         foreach (var f in DefaultFaqs)
         {
-            if (faqQuestions.Contains(f.Question.ToLowerInvariant())) continue;
-            await _cmsRepository.CreateFaqAsync(new FaqItem
+            if (faqQuestions.Contains(f.Question.ToLowerInvariant()))
+            {
+                continue;
+            }
+            var faqItem = new FaqItem
             {
                 Question = f.Question,
                 Answer = f.Answer,
@@ -190,7 +200,8 @@ public sealed partial class CmsService : ICmsService
                 Status = f.Status,
                 CreatedAt = now,
                 UpdatedAt = now
-            }, ct);
+            };
+            await _cmsRepository.CreateFaqAsync(faqItem, ct);
             createdCount++;
         }
 
@@ -212,7 +223,10 @@ public sealed partial class CmsService : ICmsService
     public async Task<IReadOnlyList<CmsPageDto>> GetPublicPagesAsync(CancellationToken ct = default)
     {
         var rows = await _cmsRepository.FindAllPagesAsync(ct);
-        if (rows.Count == 0) return DefaultPages.Select(p => p.ToDto()).ToList();
+        if (rows.Count == 0)
+        {
+            return DefaultPages.Select(p => p.ToDto()).ToList();
+        }
 
         var now = DateTime.UtcNow;
         return rows.Where(p => IsPublishedNow(p.Status, p.PublishedAt, now)).Select(p => p.ToDto()).ToList();
@@ -250,7 +264,10 @@ public sealed partial class CmsService : ICmsService
     public async Task<IReadOnlyList<FaqItemDto>> GetPublicFaqsAsync(CancellationToken ct = default)
     {
         var rows = await _cmsRepository.FindAllFaqsAsync(ct);
-        if (rows.Count == 0) return DefaultFaqs.Select(f => f.ToDto()).ToList();
+        if (rows.Count == 0)
+        {
+            return DefaultFaqs.Select(f => f.ToDto()).ToList();
+        }
 
         var now = DateTime.UtcNow;
         return rows
@@ -282,7 +299,7 @@ public sealed partial class CmsService : ICmsService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _cmsRepository.CreatePageAsync(new CmsPage
+        var cmsPage = new CmsPage
         {
             Slug = slug,
             Title = title,
@@ -294,7 +311,8 @@ public sealed partial class CmsService : ICmsService
             SeoDescription = request.SeoDescription?.Trim() ?? string.Empty,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _cmsRepository.CreatePageAsync(cmsPage, ct);
 
         await _auditLogRepository.LogActionAsync(
             actor.UserId,
@@ -310,18 +328,45 @@ public sealed partial class CmsService : ICmsService
 
     public async Task<CmsPageDto> UpdatePageAsync(int id, UpsertCmsPageRequest request, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID trang không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID trang không hợp lệ");
+        }
         var existing = await _cmsRepository.FindPageByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy trang nội dung");
 
-        if (request.Title is not null) existing.Title = request.Title.Trim();
-        if (request.Slug is not null) existing.Slug = ToSlug(request.Slug);
-        if (request.Summary is not null) existing.Summary = request.Summary.Trim();
-        if (request.Content is not null) existing.Content = request.Content;
-        if (request.Status is not null) existing.Status = request.Status == "draft" ? "draft" : "published";
-        if (request.PublishedAt.HasValue) existing.PublishedAt = request.PublishedAt.ToUtc();
-        if (request.SeoTitle is not null) existing.SeoTitle = request.SeoTitle.Trim();
-        if (request.SeoDescription is not null) existing.SeoDescription = request.SeoDescription.Trim();
+        if (request.Title is not null)
+        {
+            existing.Title = request.Title.Trim();
+        }
+        if (request.Slug is not null)
+        {
+            existing.Slug = ToSlug(request.Slug);
+        }
+        if (request.Summary is not null)
+        {
+            existing.Summary = request.Summary.Trim();
+        }
+        if (request.Content is not null)
+        {
+            existing.Content = request.Content;
+        }
+        if (request.Status is not null)
+        {
+            existing.Status = request.Status == "draft" ? "draft" : "published";
+        }
+        if (request.PublishedAt.HasValue)
+        {
+            existing.PublishedAt = request.PublishedAt.ToUtc();
+        }
+        if (request.SeoTitle is not null)
+        {
+            existing.SeoTitle = request.SeoTitle.Trim();
+        }
+        if (request.SeoDescription is not null)
+        {
+            existing.SeoDescription = request.SeoDescription.Trim();
+        }
         existing.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _cmsRepository.UpdatePageAsync(existing, ct);
@@ -340,7 +385,10 @@ public sealed partial class CmsService : ICmsService
 
     public async Task DeletePageAsync(int id, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID trang không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID trang không hợp lệ");
+        }
         var existing = await _cmsRepository.FindPageByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy trang nội dung");
 
@@ -365,7 +413,10 @@ public sealed partial class CmsService : ICmsService
     public async Task<HomeSectionDto> UpsertSectionAsync(string sectionKey, UpsertHomeSectionRequest request, ActorContext actor, CancellationToken ct = default)
     {
         var key = sectionKey.Trim();
-        if (string.IsNullOrEmpty(key)) throw new BusinessRuleException("sectionKey là bắt buộc");
+        if (string.IsNullOrEmpty(key))
+        {
+            throw new BusinessRuleException("sectionKey là bắt buộc");
+        }
 
         var configJson = request.Config.HasValue && request.Config.Value.ValueKind == JsonValueKind.Object
             ? request.Config.Value.GetRawText()
@@ -392,10 +443,7 @@ public sealed partial class CmsService : ICmsService
         return saved.ToDto();
     }
 
-    public async Task<IReadOnlyList<HomeSectionDto>> ReorderSectionsAsync(
-        IReadOnlyList<ReorderSectionItemRequest> items,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<HomeSectionDto>> ReorderSectionsAsync(IReadOnlyList<ReorderSectionItemRequest> items, ActorContext actor, CancellationToken ct = default)
     {
         var pairs = items.Where(i => i.Id > 0).Select(i => (i.Id, i.OrderIndex)).ToList();
         await _cmsRepository.UpdateSectionOrdersAsync(pairs, ct);
@@ -428,7 +476,7 @@ public sealed partial class CmsService : ICmsService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _cmsRepository.CreateFaqAsync(new FaqItem
+        var faqItem = new FaqItem
         {
             Question = q,
             Answer = a,
@@ -438,7 +486,8 @@ public sealed partial class CmsService : ICmsService
             PublishedAt = request.PublishedAt.ToUtc(),
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _cmsRepository.CreateFaqAsync(faqItem, ct);
 
         await _auditLogRepository.LogActionAsync(
             actor.UserId,
@@ -454,16 +503,37 @@ public sealed partial class CmsService : ICmsService
 
     public async Task<FaqItemDto> UpdateFaqAsync(int id, UpsertFaqRequest request, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID FAQ không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID FAQ không hợp lệ");
+        }
         var existing = await _cmsRepository.FindFaqByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy FAQ");
 
-        if (request.Question is not null) existing.Question = request.Question.Trim();
-        if (request.Answer is not null) existing.Answer = request.Answer.Trim();
-        if (request.Category is not null) existing.Category = request.Category.Trim();
-        if (request.OrderIndex.HasValue) existing.OrderIndex = request.OrderIndex.Value;
-        if (request.Status is not null) existing.Status = request.Status == "draft" ? "draft" : "published";
-        if (request.PublishedAt.HasValue) existing.PublishedAt = request.PublishedAt.ToUtc();
+        if (request.Question is not null)
+        {
+            existing.Question = request.Question.Trim();
+        }
+        if (request.Answer is not null)
+        {
+            existing.Answer = request.Answer.Trim();
+        }
+        if (request.Category is not null)
+        {
+            existing.Category = request.Category.Trim();
+        }
+        if (request.OrderIndex.HasValue)
+        {
+            existing.OrderIndex = request.OrderIndex.Value;
+        }
+        if (request.Status is not null)
+        {
+            existing.Status = request.Status == "draft" ? "draft" : "published";
+        }
+        if (request.PublishedAt.HasValue)
+        {
+            existing.PublishedAt = request.PublishedAt.ToUtc();
+        }
         existing.UpdatedAt = DateTime.UtcNow;
 
         var updated = await _cmsRepository.UpdateFaqAsync(existing, ct);
@@ -482,7 +552,10 @@ public sealed partial class CmsService : ICmsService
 
     public async Task DeleteFaqAsync(int id, ActorContext actor, CancellationToken ct = default)
     {
-        if (id <= 0) throw new BusinessRuleException("ID FAQ không hợp lệ");
+        if (id <= 0)
+        {
+            throw new BusinessRuleException("ID FAQ không hợp lệ");
+        }
         var existing = await _cmsRepository.FindFaqByIdAsync(id, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy FAQ");
 
@@ -498,12 +571,16 @@ public sealed partial class CmsService : ICmsService
             ct);
     }
 
-    private static bool IsPublishedNow(string? status, DateTime? publishedAt, DateTime utcNow) =>
-        string.Equals(status, "published", StringComparison.Ordinal) &&
+    private static bool IsPublishedNow(string? status, DateTime? publishedAt, DateTime utcNow)
+    {
+        return string.Equals(status, "published", StringComparison.Ordinal) &&
         (!publishedAt.HasValue || publishedAt.Value <= utcNow);
+    }
 
-    private static string ToSlug(string? text) =>
-        SlugRegex().Replace((text ?? string.Empty).Trim().ToLowerInvariant(), "-").Trim('-');
+    private static string ToSlug(string? text)
+    {
+        return SlugRegex().Replace((text ?? string.Empty).Trim().ToLowerInvariant(), "-").Trim('-');
+    }
 
     [GeneratedRegex("[^a-z0-9-]+")]
     private static partial Regex SlugRegex();

@@ -20,11 +20,7 @@ public sealed class AdminController : ControllerBase
     private readonly ITicketService _ticketService;
     private readonly IMediaService _mediaService;
 
-    public AdminController(
-        IAdminService adminService,
-        IRestaurantService restaurantService,
-        ITicketService ticketService,
-        IMediaService mediaService)
+    public AdminController(IAdminService adminService, IRestaurantService restaurantService, ITicketService ticketService, IMediaService mediaService)
     {
         _adminService = adminService;
         _restaurantService = restaurantService;
@@ -86,10 +82,7 @@ public sealed class AdminController : ControllerBase
     }
 
     [HttpPatch("orders/{id}/payment-status")]
-    public async Task<IActionResult> UpdateOrderPaymentStatus(
-        string id,
-        [FromBody] UpdateOrderPaymentStatusRequest request,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateOrderPaymentStatus(string id, [FromBody] UpdateOrderPaymentStatusRequest request, CancellationToken ct)
     {
         var parsedId = int.TryParse(id, out var num) ? num : -1;
         var updated = await _adminService.UpdateOrderPaymentStatusAsync(this.GetCurrentUserId(), parsedId, request.PaymentStatus, ct);

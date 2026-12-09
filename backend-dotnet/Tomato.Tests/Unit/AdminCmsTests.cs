@@ -37,16 +37,17 @@ public sealed class AdminCmsTests
         var auditRepo = new Mock<IAuditLogRepository>();
         var paymentFactory = new Mock<IPaymentClientFactory>();
         var stripeClient = new Mock<IPaymentClient>();
-
-        adminRepo.Setup(r => r.FindOrderByIdAsync(55, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order
+        var order = new Order
             {
                 Id = 55,
                 PaymentMethod = PaymentMethods.Stripe,
                 PaymentTransactionId = "cs_live_test",
                 PaymentStatus = PaymentStatuses.Paid,
                 OriginalAmount = 30.0
-            });
+            };
+
+        adminRepo.Setup(r => r.FindOrderByIdAsync(55, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(order);
 
         adminRepo.Setup(r => r.TryBeginRefundAsync(55, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -75,15 +76,16 @@ public sealed class AdminCmsTests
     public async Task AdminService_RefundOrder_WhenConcurrentClaimFails_ShouldRejectSecondRefund()
     {
         var adminRepo = new Mock<IAdminRepository>();
-        adminRepo.Setup(r => r.FindOrderByIdAsync(56, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order
+        var order = new Order
             {
                 Id = 56,
                 PaymentMethod = PaymentMethods.Cod,
                 PaymentStatus = PaymentStatuses.Paid,
                 Payment = true,
                 OriginalAmount = 25.0
-            });
+            };
+        adminRepo.Setup(r => r.FindOrderByIdAsync(56, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(order);
         adminRepo.Setup(r => r.TryBeginRefundAsync(56, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
@@ -106,15 +108,16 @@ public sealed class AdminCmsTests
     public async Task AdminService_BusinessAnalytics_ShouldComputeGmvAndCommissionCorrectly()
     {
         var adminRepo = new Mock<IAdminRepository>();
-        adminRepo.Setup(r => r.GetBusinessAnalyticsRawDataAsync(2026, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new AdminAnalyticsRawData(
+        var adminAnalyticsRawData = new AdminAnalyticsRawData(
                 2026,
                 [new Restaurant { Id = 1, Name = "Pho Ha Noi", CommissionRate = 10.0 }],
                 [
                     new Order { Id = 1, RestaurantId = 1, OriginalAmount = 100.0, Status = OrderStatuses.Delivered, Payment = true, PaymentStatus = PaymentStatuses.Paid, CreatedAt = new DateTime(2026, 2, 10, 0, 0, 0, DateTimeKind.Utc) },
                     new Order { Id = 2, RestaurantId = 1, OriginalAmount = 50.0, Status = OrderStatuses.Cancelled, Payment = false, PaymentStatus = PaymentStatuses.Pending, CreatedAt = new DateTime(2026, 2, 11, 0, 0, 0, DateTimeKind.Utc) }
                 ],
-                [new AdminTopDishRaw("Pho Bo", 4)]));
+                [new AdminTopDishRaw("Pho Bo", 4)]);
+        adminRepo.Setup(r => r.GetBusinessAnalyticsRawDataAsync(2026, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(adminAnalyticsRawData);
 
         var svc = new AdminService(
             adminRepo.Object,
@@ -155,8 +158,9 @@ public sealed class AdminCmsTests
 
         await FluentActions.Invoking(() => svc.DeleteMediaFileAsync("banner-used.png", false, new ActorContext(1, UserRoles.Admin)))
             .Should().ThrowAsync<ConflictException>();
+        var actorContext = new ActorContext(1, UserRoles.Admin);
 
-        var forced = await svc.DeleteMediaFileAsync("banner-used.png", true, new ActorContext(1, UserRoles.Admin));
+        var forced = await svc.DeleteMediaFileAsync("banner-used.png", true, actorContext);
         forced.Filename.Should().Be("banner-used.png");
     }
 }

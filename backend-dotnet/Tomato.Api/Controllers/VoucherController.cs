@@ -16,7 +16,10 @@ public sealed class VoucherController : ControllerBase
 {
     private readonly IVoucherService _voucherService;
 
-    public VoucherController(IVoucherService voucherService) => _voucherService = voucherService;
+    public VoucherController(IVoucherService voucherService)
+    {
+        _voucherService = voucherService;
+    }
 
     [HttpPost("apply")]
     [Authorize(Policy = AuthPolicies.AuthenticatedUser)]

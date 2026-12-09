@@ -179,7 +179,8 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task AuthAndRbac_ShouldSupportAll3TokenSourcesAndBlockNormalUserOnAdminEndpoints()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var adminToken = await LoginAsAdminAsync(client);
 
         // 1. Custom "token" header
@@ -230,8 +231,10 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
 
             // Update profile multipart without avatar
             using var form = new MultipartFormDataContent();
-            form.Add(new StringContent("Updated Tester"), "name");
-            form.Add(new StringContent("Ha Noi"), "province");
+            var stringContent = new StringContent("Updated Tester");
+            form.Add(stringContent, "name");
+            var stringContent2 = new StringContent("Ha Noi");
+            form.Add(stringContent2, "province");
             using (var updReq = new HttpRequestMessage(HttpMethod.Put, "/api/user/update"))
             {
                 updReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", userToken);
@@ -267,10 +270,14 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
         try
         {
             using var addForm = new MultipartFormDataContent();
-            addForm.Add(new StringContent("Test Bun Cha Phase1"), "name");
-            addForm.Add(new StringContent("Test description"), "description");
-            addForm.Add(new StringContent("12.5"), "price");
-            addForm.Add(new StringContent("Noodles"), "category");
+            var stringContent = new StringContent("Test Bun Cha Phase1");
+            addForm.Add(stringContent, "name");
+            var stringContent2 = new StringContent("Test description");
+            addForm.Add(stringContent2, "description");
+            var stringContent3 = new StringContent("12.5");
+            addForm.Add(stringContent3, "price");
+            var stringContent4 = new StringContent("Noodles");
+            addForm.Add(stringContent4, "category");
             var fakeImage = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
             fakeImage.Headers.ContentType = new MediaTypeHeaderValue("image/png");
             addForm.Add(fakeImage, "image", "test-food.png");
@@ -287,9 +294,12 @@ public sealed class CatalogIntegrationTests : IClassFixture<WebApplicationFactor
 
             // Update food
             using var updForm = new MultipartFormDataContent();
-            updForm.Add(new StringContent(createdFoodId.Value.ToString()), "id");
-            updForm.Add(new StringContent("Test Bun Cha Updated"), "name");
-            updForm.Add(new StringContent("15.0"), "price");
+            var stringContent5 = new StringContent(createdFoodId.Value.ToString());
+            updForm.Add(stringContent5, "id");
+            var stringContent6 = new StringContent("Test Bun Cha Updated");
+            updForm.Add(stringContent6, "name");
+            var stringContent7 = new StringContent("15.0");
+            updForm.Add(stringContent7, "price");
             using (var req = new HttpRequestMessage(HttpMethod.Post, "/api/food/update"))
             {
                 req.Headers.Add("token", adminToken);

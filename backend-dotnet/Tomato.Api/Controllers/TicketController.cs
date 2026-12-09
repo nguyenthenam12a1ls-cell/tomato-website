@@ -16,7 +16,10 @@ public sealed class TicketController : ControllerBase
 {
     private readonly ITicketService _ticketService;
 
-    public TicketController(ITicketService ticketService) => _ticketService = ticketService;
+    public TicketController(ITicketService ticketService)
+    {
+        _ticketService = ticketService;
+    }
 
     [HttpPost("contact")]
     public async Task<IActionResult> CreatePublicContact([FromBody] CreatePublicContactRequest request, CancellationToken ct)

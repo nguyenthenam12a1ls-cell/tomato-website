@@ -12,13 +12,20 @@ public sealed partial class MerchantRepository : IMerchantRepository
 {
     private readonly TomatoDbContext _db;
 
-    public MerchantRepository(TomatoDbContext db) => _db = db;
+    public MerchantRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<User?> FindUserSummaryAsync(int userId, CancellationToken ct = default) =>
-        await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+    public async Task<User?> FindUserSummaryAsync(int userId, CancellationToken ct = default)
+    {
+        return await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct);
+    }
 
-    public async Task<Restaurant?> FindRestaurantByIdAsync(int restaurantId, CancellationToken ct = default) =>
-        await _db.Restaurants.FirstOrDefaultAsync(r => r.Id == restaurantId, ct);
+    public async Task<Restaurant?> FindRestaurantByIdAsync(int restaurantId, CancellationToken ct = default)
+    {
+        return await _db.Restaurants.FirstOrDefaultAsync(r => r.Id == restaurantId, ct);
+    }
 
     public async Task<Restaurant> UpdateRestaurantAsync(Restaurant restaurant, CancellationToken ct = default)
     {
@@ -41,26 +48,28 @@ public sealed partial class MerchantRepository : IMerchantRepository
         return rows.Select(x => new MerchantFoodWithReviewCount(x.Food, x.ReviewsCount)).ToList();
     }
 
-    public async Task<Food?> FindFoodByIdAsync(int foodId, CancellationToken ct = default) =>
-        await _db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == foodId, ct);
+    public async Task<Food?> FindFoodByIdAsync(int foodId, CancellationToken ct = default)
+    {
+        return await _db.Foods.AsNoTracking().FirstOrDefaultAsync(f => f.Id == foodId, ct);
+    }
 
     public async Task<Food> UpdateFoodInventoryAsync(int foodId, int? stockQuantity, bool? isAvailable, CancellationToken ct = default)
     {
         var food = await _db.Foods.FirstAsync(f => f.Id == foodId, ct);
-        if (stockQuantity.HasValue) food.StockQuantity = stockQuantity.Value;
-        if (isAvailable.HasValue) food.IsAvailable = isAvailable.Value;
+        if (stockQuantity.HasValue)
+        {
+            food.StockQuantity = stockQuantity.Value;
+        }
+        if (isAvailable.HasValue)
+        {
+            food.IsAvailable = isAvailable.Value;
+        }
         food.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
         return food;
     }
 
-    public async Task<(IReadOnlyList<Order> Items, int Total)> FindOrdersByRestaurantAsync(
-        int restaurantId,
-        string? status,
-        string? search,
-        int page,
-        int limit,
-        CancellationToken ct = default)
+    public async Task<(IReadOnlyList<Order> Items, int Total)> FindOrdersByRestaurantAsync(int restaurantId, string? status, string? search, int page, int limit, CancellationToken ct = default)
     {
         var query = _db.Orders.AsNoTracking().Where(o => o.RestaurantId == restaurantId);
 
@@ -94,14 +103,12 @@ public sealed partial class MerchantRepository : IMerchantRepository
         return (items, total);
     }
 
-    public async Task<Order?> FindOrderByIdAsync(int orderId, CancellationToken ct = default) =>
-        await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, ct);
+    public async Task<Order?> FindOrderByIdAsync(int orderId, CancellationToken ct = default)
+    {
+        return await _db.Orders.AsNoTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == orderId, ct);
+    }
 
-    public async Task<Order?> UpdateOrderStatusTxAsync(
-        int orderId,
-        string newStatus,
-        bool restoreStock,
-        CancellationToken ct = default)
+    public async Task<Order?> UpdateOrderStatusTxAsync(int orderId, string newStatus, bool restoreStock, CancellationToken ct = default)
     {
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var now = DateTime.UtcNow;
@@ -199,25 +206,22 @@ public sealed partial class MerchantRepository : IMerchantRepository
             .OrderByDescending(x => x.TotalQuantity)
             .Take(5)
             .ToListAsync(ct);
-
-        return new MerchantAnalyticsDto(
-            new MerchantAnalyticsSummaryDto(
+        var merchantAnalyticsSummaryDto = new MerchantAnalyticsSummaryDto(
                 totalOrders,
                 processingOrders,
                 deliveringOrders,
                 deliveredOrders,
                 cancelledOrders,
                 totalFoods,
-                Math.Round(totalRevenueRaw, 2, MidpointRounding.AwayFromZero)),
+                Math.Round(totalRevenueRaw, 2, MidpointRounding.AwayFromZero));
+
+        return new MerchantAnalyticsDto(
+            merchantAnalyticsSummaryDto,
             monthlyRevenue,
             topDishes.Select(t => new MerchantTopDishDto(t.FoodName, t.TotalQuantity)).ToList());
     }
 
-    public async Task<(IReadOnlyList<Review> Items, int Total)> FindReviewsByRestaurantAsync(
-        int restaurantId,
-        int page,
-        int limit,
-        CancellationToken ct = default)
+    public async Task<(IReadOnlyList<Review> Items, int Total)> FindReviewsByRestaurantAsync(int restaurantId, int page, int limit, CancellationToken ct = default)
     {
         var query = _db.Reviews
             .AsNoTracking()

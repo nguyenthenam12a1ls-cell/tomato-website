@@ -27,7 +27,8 @@ public sealed class AiAndParityIntegrationTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task ChatAndRecommendations_ShouldWorkEndToEndAgainstLiveTestDb()
     {
-        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var webApplicationFactoryClientOptions = new WebApplicationFactoryClientOptions { HandleCookies = false };
+        var client = _factory.CreateClient(webApplicationFactoryClientOptions);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var tempEmail = $"phase5_rec_{suffix}@tomato.vn";
 

@@ -13,12 +13,17 @@ public sealed class ReviewRepository : IReviewRepository
 {
     private readonly TomatoDbContext _db;
 
-    public ReviewRepository(TomatoDbContext db) => _db = db;
+    public ReviewRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<bool> HasUserPurchasedFoodAsync(int userId, int foodId, CancellationToken ct = default) =>
-        await _db.OrderItems
+    public async Task<bool> HasUserPurchasedFoodAsync(int userId, int foodId, CancellationToken ct = default)
+    {
+        return await _db.OrderItems
             .AsNoTracking()
             .AnyAsync(oi => oi.FoodId == foodId && oi.Order.UserId == userId, ct);
+    }
 
     public async Task<Review> CreateAsync(Review review, CancellationToken ct = default)
     {
@@ -27,10 +32,12 @@ public sealed class ReviewRepository : IReviewRepository
         return review;
     }
 
-    public async Task<IReadOnlyList<Review>> FindByFoodIdWithUserAsync(int foodId, CancellationToken ct = default) =>
-        await _db.Reviews
+    public async Task<IReadOnlyList<Review>> FindByFoodIdWithUserAsync(int foodId, CancellationToken ct = default)
+    {
+        return await _db.Reviews
             .AsNoTracking()
             .Where(r => r.FoodId == foodId)
             .Include(r => r.User)
             .ToListAsync(ct);
+    }
 }

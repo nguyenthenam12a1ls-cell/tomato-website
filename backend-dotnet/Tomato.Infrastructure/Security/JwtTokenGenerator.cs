@@ -23,8 +23,9 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
     public string GenerateToken(int userId, string role)
     {
         var keyBytes = Encoding.UTF8.GetBytes(_secret);
+        var symmetricSecurityKey = new SymmetricSecurityKey(keyBytes);
         var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(keyBytes),
+            symmetricSecurityKey,
             SecurityAlgorithms.HmacSha256);
 
         // Node.js signs { id } with jsonwebtoken; keep "id" claim plus standard claims for compatibility.
@@ -47,8 +48,9 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
     public string GeneratePasswordResetToken(int userId)
     {
         var keyBytes = Encoding.UTF8.GetBytes(_secret);
+        var symmetricSecurityKey = new SymmetricSecurityKey(keyBytes);
         var credentials = new SigningCredentials(
-            new SymmetricSecurityKey(keyBytes),
+            symmetricSecurityKey,
             SecurityAlgorithms.HmacSha256);
 
         var claims = new List<Claim>
@@ -67,13 +69,16 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
 
     public int? ValidatePasswordResetToken(string token)
     {
-        if (string.IsNullOrWhiteSpace(token)) return null;
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
 
         var handler = new JwtSecurityTokenHandler();
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret));
         try
         {
-            var principal = handler.ValidateToken(token, new TokenValidationParameters
+            var tokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = key,
@@ -81,7 +86,8 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
                 ValidateAudience = false,
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.FromSeconds(15)
-            }, out _);
+            };
+            var principal = handler.ValidateToken(token, tokenValidationParameters, out _);
 
             var purpose = principal.FindFirst("purpose")?.Value;
             if (!string.IsNullOrEmpty(purpose) && purpose != "password_reset")

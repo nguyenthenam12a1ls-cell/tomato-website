@@ -12,7 +12,10 @@ public sealed class FoodRepository : IFoodRepository
 {
     private readonly TomatoDbContext _db;
 
-    public FoodRepository(TomatoDbContext db) => _db = db;
+    public FoodRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<IReadOnlyList<Food>> FindAllWithDetailsAsync(CancellationToken ct = default)
     {
@@ -51,8 +54,10 @@ public sealed class FoodRepository : IFoodRepository
             .FirstOrDefaultAsync(f => f.Id == id, ct);
     }
 
-    public async Task<Food?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Foods.FirstOrDefaultAsync(f => f.Id == id, ct);
+    public async Task<Food?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Foods.FirstOrDefaultAsync(f => f.Id == id, ct);
+    }
 
     public async Task<Food> CreateAsync(Food food, CancellationToken ct = default)
     {

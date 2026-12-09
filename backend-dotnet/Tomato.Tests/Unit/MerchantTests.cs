@@ -13,23 +13,27 @@ namespace Tomato.Tests.Unit;
 
 public sealed class MerchantTests
 {
-    private static MerchantService CreateService(Mock<IMerchantRepository> repo) =>
-        new(
+    private static MerchantService CreateService(Mock<IMerchantRepository> repo)
+    {
+        return new(
             repo.Object,
             new Mock<IFoodService>().Object,
             new Mock<IFileStorageService>().Object,
             new Mock<ICacheService>().Object,
             new Mock<IAuditLogRepository>().Object);
+    }
 
     [Fact]
     public async Task MerchantService_ShouldBlockCrossRestaurantFoodAndOrderMutationsWith403()
     {
         var repo = new Mock<IMerchantRepository>();
+        var food = new Food { Id = 200, Name = "Other Dish", RestaurantId = 2 };
         repo.Setup(r => r.FindFoodByIdAsync(200, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Food { Id = 200, Name = "Other Dish", RestaurantId = 2 });
+            .ReturnsAsync(food);
+        var order = new Order { Id = 300, RestaurantId = 2, Status = OrderStatuses.Processing };
 
         repo.Setup(r => r.FindOrderByIdAsync(300, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 300, RestaurantId = 2, Status = OrderStatuses.Processing });
+            .ReturnsAsync(order);
 
         var svc = CreateService(repo);
 
@@ -54,15 +58,18 @@ public sealed class MerchantTests
     public async Task UpdateOrderStatus_ShouldRejectFinalStatesAndRestoreStockOnCancel()
     {
         var repo = new Mock<IMerchantRepository>();
+        var order = new Order { Id = 10, RestaurantId = 1, Status = OrderStatuses.Delivered };
 
         repo.Setup(r => r.FindOrderByIdAsync(10, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 10, RestaurantId = 1, Status = OrderStatuses.Delivered });
+            .ReturnsAsync(order);
+        var order2 = new Order { Id = 11, RestaurantId = 1, Status = OrderStatuses.Processing };
 
         repo.Setup(r => r.FindOrderByIdAsync(11, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 11, RestaurantId = 1, Status = OrderStatuses.Processing });
+            .ReturnsAsync(order2);
+        var order3 = new Order { Id = 11, RestaurantId = 1, Status = OrderStatuses.Cancelled };
 
         repo.Setup(r => r.UpdateOrderStatusTxAsync(11, OrderStatuses.Cancelled, true, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Order { Id = 11, RestaurantId = 1, Status = OrderStatuses.Cancelled });
+            .ReturnsAsync(order3);
 
         var svc = CreateService(repo);
 

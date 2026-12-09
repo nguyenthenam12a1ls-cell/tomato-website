@@ -9,14 +9,19 @@ public sealed class RecommendationRepository : IRecommendationRepository
 {
     private readonly TomatoDbContext _db;
 
-    public RecommendationRepository(TomatoDbContext db) => _db = db;
+    public RecommendationRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<IReadOnlyList<OrderItem>> FindUserOrderHistoryWithFoodAsync(int userId, CancellationToken ct = default) =>
-        await _db.OrderItems
+    public async Task<IReadOnlyList<OrderItem>> FindUserOrderHistoryWithFoodAsync(int userId, CancellationToken ct = default)
+    {
+        return await _db.OrderItems
             .AsNoTracking()
             .Where(oi => oi.Order.UserId == userId)
             .Include(oi => oi.Food)
             .ToListAsync(ct);
+    }
 
     public async Task<IReadOnlyList<Food>> FindFoodsByTopCategoryAsync(string? category, int limit = 4, CancellationToken ct = default)
     {
@@ -33,17 +38,12 @@ public sealed class RecommendationRepository : IRecommendationRepository
             .ToListAsync(ct);
     }
 
-    public async Task<UserTastePreference?> FindUserTastePreferenceAsync(int userId, CancellationToken ct = default) =>
-        await _db.UserTastePreferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, ct);
+    public async Task<UserTastePreference?> FindUserTastePreferenceAsync(int userId, CancellationToken ct = default)
+    {
+        return await _db.UserTastePreferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, ct);
+    }
 
-    public async Task<UserTastePreference> UpsertUserTastePreferenceAsync(
-        int userId,
-        int spicyTolerance,
-        bool isVegetarian,
-        string dislikedIngredientsJson,
-        string allergensJson,
-        string preferredDietsJson,
-        CancellationToken ct = default)
+    public async Task<UserTastePreference> UpsertUserTastePreferenceAsync(int userId, int spicyTolerance, bool isVegetarian, string dislikedIngredientsJson, string allergensJson, string preferredDietsJson, CancellationToken ct = default)
     {
         var existing = await _db.UserTastePreferences.FirstOrDefaultAsync(p => p.UserId == userId, ct);
         var now = DateTime.UtcNow;

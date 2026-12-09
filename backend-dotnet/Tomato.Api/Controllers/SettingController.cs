@@ -17,7 +17,10 @@ public sealed class SettingController : ControllerBase
 {
     private readonly ISettingService _settingService;
 
-    public SettingController(ISettingService settingService) => _settingService = settingService;
+    public SettingController(ISettingService settingService)
+    {
+        _settingService = settingService;
+    }
 
     [HttpGet("public")]
     public async Task<IActionResult> GetPublicSettings(CancellationToken ct)
@@ -58,7 +61,8 @@ public sealed class SettingController : ControllerBase
                 var key = el.TryGetProperty("key", out var kEl) ? kEl.GetString() ?? string.Empty : string.Empty;
                 var val = el.TryGetProperty("value", out var vEl) ? JsonElementToString(vEl) : string.Empty;
                 var desc = el.TryGetProperty("description", out var dEl) ? dEl.GetString() : null;
-                list.Add(new SettingEntryUpdate(key, val, desc));
+                var settingEntryUpdate = new SettingEntryUpdate(key, val, desc);
+                list.Add(settingEntryUpdate);
             }
             return list;
         }
@@ -71,11 +75,13 @@ public sealed class SettingController : ControllerBase
                 {
                     var val = prop.Value.TryGetProperty("value", out var vEl) ? JsonElementToString(vEl) : string.Empty;
                     var desc = prop.Value.TryGetProperty("description", out var dEl) ? dEl.GetString() : null;
-                    list.Add(new SettingEntryUpdate(prop.Name, val, desc));
+                    var settingEntryUpdate = new SettingEntryUpdate(prop.Name, val, desc);
+                    list.Add(settingEntryUpdate);
                 }
                 else
                 {
-                    list.Add(new SettingEntryUpdate(prop.Name, JsonElementToString(prop.Value)));
+                    var settingEntryUpdate = new SettingEntryUpdate(prop.Name, JsonElementToString(prop.Value));
+                    list.Add(settingEntryUpdate);
                 }
             }
         }
@@ -83,7 +89,9 @@ public sealed class SettingController : ControllerBase
         return list;
     }
 
-    private static string JsonElementToString(JsonElement el) => el.ValueKind switch
+    private static string JsonElementToString(JsonElement el)
+    {
+        return el.ValueKind switch
     {
         JsonValueKind.String => el.GetString() ?? string.Empty,
         JsonValueKind.True => "true",
@@ -91,4 +99,5 @@ public sealed class SettingController : ControllerBase
         JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
         _ => el.GetRawText()
     };
+    }
 }

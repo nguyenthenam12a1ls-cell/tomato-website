@@ -24,10 +24,7 @@ public sealed class FoodController : ControllerBase
     [HttpPost("add")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> AddFood(
-        [FromForm] AddFoodRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> AddFood([FromForm] AddFoodRequest request, IFormFile? image, CancellationToken ct)
     {
         var payload = image.ToUploadedPayload();
         if (payload is not null)
@@ -47,13 +44,14 @@ public sealed class FoodController : ControllerBase
         var result = await _foodService.GetFoodsAsync(query, ct);
         if (result.Pagination is not null)
         {
-            return Ok(new PaginatedApiResponse<FoodDto>
+            var paginatedResponse = new PaginatedApiResponse<FoodDto>
             {
                 Success = true,
                 Message = "Lấy danh sách món ăn thành công",
                 Data = result.Items,
                 Pagination = result.Pagination
-            });
+            };
+            return Ok(paginatedResponse);
         }
 
         return Ok(ApiResponse<IReadOnlyList<FoodDto>>.Ok("Lấy danh sách món ăn thành công", result.Items));
@@ -85,10 +83,7 @@ public sealed class FoodController : ControllerBase
     [HttpPost("update")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateFood(
-        [FromForm] UpdateFoodRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateFood([FromForm] UpdateFoodRequest request, IFormFile? image, CancellationToken ct)
     {
         var payload = image.ToUploadedPayload();
         if (payload is not null)

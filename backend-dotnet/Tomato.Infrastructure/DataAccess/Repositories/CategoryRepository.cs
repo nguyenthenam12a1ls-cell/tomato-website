@@ -12,7 +12,10 @@ public sealed class CategoryRepository : ICategoryRepository
 {
     private readonly TomatoDbContext _db;
 
-    public CategoryRepository(TomatoDbContext db) => _db = db;
+    public CategoryRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<IReadOnlyList<Category>> FindAllOrderedAsync(bool onlyActive = false, CancellationToken ct = default)
     {
@@ -28,12 +31,16 @@ public sealed class CategoryRepository : ICategoryRepository
             .ToListAsync(ct);
     }
 
-    public async Task<Category?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Categories.FirstOrDefaultAsync(c => c.Id == id, ct);
+    public async Task<Category?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Categories.FirstOrDefaultAsync(c => c.Id == id, ct);
+    }
 
-    public async Task<Category?> FindByNameOrSlugAsync(string name, string slug, CancellationToken ct = default) =>
-        await _db.Categories.AsNoTracking()
+    public async Task<Category?> FindByNameOrSlugAsync(string name, string slug, CancellationToken ct = default)
+    {
+        return await _db.Categories.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Name == name || c.Slug == slug, ct);
+    }
 
     public async Task<Category> CreateAsync(Category category, CancellationToken ct = default)
     {

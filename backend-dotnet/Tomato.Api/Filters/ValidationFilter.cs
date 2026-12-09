@@ -11,7 +11,10 @@ public sealed class ValidationFilter : IAsyncActionFilter
     {
         foreach (var arg in context.ActionArguments.Values)
         {
-            if (arg is null) continue;
+            if (arg is null)
+            {
+                continue;
+            }
             var validatorType = typeof(IValidator<>).MakeGenericType(arg.GetType());
             if (context.HttpContext.RequestServices.GetService(validatorType) is IValidator validator)
             {
@@ -20,12 +23,13 @@ public sealed class ValidationFilter : IAsyncActionFilter
                 if (!result.IsValid)
                 {
                     var message = string.Join("; ", result.Errors.Select(e => e.ErrorMessage).Distinct());
-                    context.Result = new BadRequestObjectResult(new ApiErrorResponse
+                    var errorResponse = new ApiErrorResponse
                     {
                         Success = false,
                         Status = "fail",
                         Message = message
-                    });
+                    };
+                    context.Result = new BadRequestObjectResult(errorResponse);
                     return;
                 }
             }

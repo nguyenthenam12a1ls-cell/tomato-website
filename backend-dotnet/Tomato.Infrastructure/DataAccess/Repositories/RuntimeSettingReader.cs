@@ -13,7 +13,10 @@ public sealed class RuntimeSettingReader : IRuntimeSettingReader
 {
     private readonly TomatoDbContext _db;
 
-    public RuntimeSettingReader(TomatoDbContext db) => _db = db;
+    public RuntimeSettingReader(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<OrderRuntimeSettings> GetOrderRuntimeSettingsAsync(CancellationToken ct = default)
     {

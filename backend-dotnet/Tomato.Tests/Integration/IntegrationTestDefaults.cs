@@ -8,9 +8,7 @@ internal static class IntegrationTestDefaults
     private const string DefaultTestConnection =
         "Host=127.0.0.1;Port=5432;Database=tomato_website_test;Username=postgres;Password=123456789";
 
-    public static void Configure(
-        IWebHostBuilder builder,
-        IReadOnlyDictionary<string, string?>? extraSettings = null)
+    public static void Configure(IWebHostBuilder builder, IReadOnlyDictionary<string, string?>? extraSettings = null)
     {
         // Environment variables override appsettings.json inside WebApplication.CreateBuilder
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")))

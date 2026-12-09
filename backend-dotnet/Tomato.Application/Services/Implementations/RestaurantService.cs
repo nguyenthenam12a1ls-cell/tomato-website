@@ -18,12 +18,7 @@ public sealed class RestaurantService : IRestaurantService
     private readonly ICacheService _cache;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public RestaurantService(
-        IRestaurantRepository restaurantRepository,
-        IGeoClient geoClient,
-        IFileStorageService fileStorage,
-        ICacheService cache,
-        IAuditLogRepository auditLogRepository)
+    public RestaurantService(IRestaurantRepository restaurantRepository, IGeoClient geoClient, IFileStorageService fileStorage, ICacheService cache, IAuditLogRepository auditLogRepository)
     {
         _restaurantRepository = restaurantRepository;
         _geoClient = geoClient;
@@ -32,11 +27,7 @@ public sealed class RestaurantService : IRestaurantService
         _auditLogRepository = auditLogRepository;
     }
 
-    private sealed record CollectionDefinition(
-        string Key,
-        string Title,
-        string Subtitle,
-        string Icon);
+    private sealed record CollectionDefinition(string Key, string Title, string Subtitle, string Icon);
 
     private static readonly IReadOnlyList<CollectionDefinition> CuratedCollections =
     [
@@ -128,9 +119,18 @@ public sealed class RestaurantService : IRestaurantService
         {
             enriched.Sort((a, b) =>
             {
-                if (!a.DistanceKm.HasValue && !b.DistanceKm.HasValue) return 0;
-                if (!a.DistanceKm.HasValue) return 1;
-                if (!b.DistanceKm.HasValue) return -1;
+                if (!a.DistanceKm.HasValue && !b.DistanceKm.HasValue)
+                {
+                    return 0;
+                }
+                if (!a.DistanceKm.HasValue)
+                {
+                    return 1;
+                }
+                if (!b.DistanceKm.HasValue)
+                {
+                    return -1;
+                }
                 return a.DistanceKm.Value.CompareTo(b.DistanceKm.Value);
             });
         }
@@ -216,12 +216,7 @@ public sealed class RestaurantService : IRestaurantService
         return restaurant.ToDto();
     }
 
-    public async Task<RestaurantDto> ApplyPartnerAsync(
-        int userId,
-        ApplyPartnerRequest request,
-        UploadedFilePayload? imageFile,
-        UploadedFilePayload? logoFile,
-        CancellationToken ct = default)
+    public async Task<RestaurantDto> ApplyPartnerAsync(int userId, ApplyPartnerRequest request, UploadedFilePayload? imageFile, UploadedFilePayload? logoFile, CancellationToken ct = default)
     {
         if (userId <= 0)
         {
@@ -259,7 +254,7 @@ public sealed class RestaurantService : IRestaurantService
             : string.Empty;
 
         var now = DateTime.UtcNow;
-        var created = await _restaurantRepository.CreateAsync(new Restaurant
+        var restaurant = new Restaurant
         {
             Name = name,
             Description = description,
@@ -278,7 +273,8 @@ public sealed class RestaurantService : IRestaurantService
             Longitude = coords?.Longitude,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _restaurantRepository.CreateAsync(restaurant, ct);
 
         await _cache.RemoveAsync(CacheKeys.RestaurantsAll, ct);
         await _auditLogRepository.LogActionAsync(
@@ -299,12 +295,7 @@ public sealed class RestaurantService : IRestaurantService
         return restaurant?.ToDto();
     }
 
-    public async Task<RestaurantDto> CreateRestaurantAsync(
-        CreateRestaurantRequest request,
-        UploadedFilePayload? imageFile,
-        UploadedFilePayload? logoFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<RestaurantDto> CreateRestaurantAsync(CreateRestaurantRequest request, UploadedFilePayload? imageFile, UploadedFilePayload? logoFile, ActorContext actor, CancellationToken ct = default)
     {
         var coords = await ResolveCoordinatesAsync(
             request.Latitude,
@@ -322,7 +313,7 @@ public sealed class RestaurantService : IRestaurantService
             : string.Empty;
 
         var now = DateTime.UtcNow;
-        var created = await _restaurantRepository.CreateAsync(new Restaurant
+        var restaurant = new Restaurant
         {
             Name = request.Name.Trim(),
             Description = request.Description.Trim(),
@@ -347,7 +338,8 @@ public sealed class RestaurantService : IRestaurantService
             Longitude = coords?.Longitude,
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _restaurantRepository.CreateAsync(restaurant, ct);
 
         await _cache.RemoveAsync(CacheKeys.RestaurantsAll, ct);
         await _auditLogRepository.LogActionAsync(
@@ -362,12 +354,7 @@ public sealed class RestaurantService : IRestaurantService
         return created.ToDto();
     }
 
-    public async Task<RestaurantDto> UpdateRestaurantAsync(
-        UpdateRestaurantRequest request,
-        UploadedFilePayload? imageFile,
-        UploadedFilePayload? logoFile,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<RestaurantDto> UpdateRestaurantAsync(UpdateRestaurantRequest request, UploadedFilePayload? imageFile, UploadedFilePayload? logoFile, ActorContext actor, CancellationToken ct = default)
     {
         if (!request.Id.HasValue || request.Id.Value <= 0)
         {
@@ -397,22 +384,70 @@ public sealed class RestaurantService : IRestaurantService
             existing.Logo = saved;
         }
 
-        if (request.Name is not null) existing.Name = request.Name.Trim();
-        if (request.Description is not null) existing.Description = request.Description.Trim();
-        if (request.Address is not null) existing.Address = request.Address.Trim();
-        if (request.Province is not null) existing.Province = request.Province.Trim();
-        if (request.District is not null) existing.District = request.District.Trim();
-        if (request.DeliveryTime is not null) existing.DeliveryTime = request.DeliveryTime.Trim();
-        if (request.DeliveryFee is not null) existing.DeliveryFee = request.DeliveryFee.Trim();
-        if (request.Hours is not null) existing.Hours = request.Hours.Trim();
-        if (request.CategoryMapping is not null) existing.CategoryMapping = request.CategoryMapping.Trim();
-        if (request.ApprovalStatus is not null) existing.ApprovalStatus = request.ApprovalStatus.Trim();
-        if (request.Tags is not null) existing.Tags = JsonArrayHelper.NormalizeTagStorageString(request.Tags);
-        if (request.Rating.HasValue) existing.Rating = request.Rating.Value;
-        if (request.CommissionRate.HasValue) existing.CommissionRate = request.CommissionRate.Value;
-        if (request.Latitude.HasValue) existing.Latitude = request.Latitude.Value;
-        if (request.Longitude.HasValue) existing.Longitude = request.Longitude.Value;
-        if (request.IsOpen.HasValue) existing.IsOpen = request.IsOpen.Value;
+        if (request.Name is not null)
+        {
+            existing.Name = request.Name.Trim();
+        }
+        if (request.Description is not null)
+        {
+            existing.Description = request.Description.Trim();
+        }
+        if (request.Address is not null)
+        {
+            existing.Address = request.Address.Trim();
+        }
+        if (request.Province is not null)
+        {
+            existing.Province = request.Province.Trim();
+        }
+        if (request.District is not null)
+        {
+            existing.District = request.District.Trim();
+        }
+        if (request.DeliveryTime is not null)
+        {
+            existing.DeliveryTime = request.DeliveryTime.Trim();
+        }
+        if (request.DeliveryFee is not null)
+        {
+            existing.DeliveryFee = request.DeliveryFee.Trim();
+        }
+        if (request.Hours is not null)
+        {
+            existing.Hours = request.Hours.Trim();
+        }
+        if (request.CategoryMapping is not null)
+        {
+            existing.CategoryMapping = request.CategoryMapping.Trim();
+        }
+        if (request.ApprovalStatus is not null)
+        {
+            existing.ApprovalStatus = request.ApprovalStatus.Trim();
+        }
+        if (request.Tags is not null)
+        {
+            existing.Tags = JsonArrayHelper.NormalizeTagStorageString(request.Tags);
+        }
+        if (request.Rating.HasValue)
+        {
+            existing.Rating = request.Rating.Value;
+        }
+        if (request.CommissionRate.HasValue)
+        {
+            existing.CommissionRate = request.CommissionRate.Value;
+        }
+        if (request.Latitude.HasValue)
+        {
+            existing.Latitude = request.Latitude.Value;
+        }
+        if (request.Longitude.HasValue)
+        {
+            existing.Longitude = request.Longitude.Value;
+        }
+        if (request.IsOpen.HasValue)
+        {
+            existing.IsOpen = request.IsOpen.Value;
+        }
 
         if (request.OwnerId is not null)
         {
@@ -459,13 +494,7 @@ public sealed class RestaurantService : IRestaurantService
             ct);
     }
 
-    private async Task<(double Latitude, double Longitude)?> ResolveCoordinatesAsync(
-        double? lat,
-        double? lng,
-        string? address,
-        string? district,
-        string? province,
-        CancellationToken ct)
+    private async Task<(double Latitude, double Longitude)?> ResolveCoordinatesAsync(double? lat, double? lng, string? address, string? district, string? province, CancellationToken ct)
     {
         if (lat.HasValue && lng.HasValue && !double.IsNaN(lat.Value) && !double.IsNaN(lng.Value))
         {
@@ -484,8 +513,10 @@ public sealed class RestaurantService : IRestaurantService
         return await _geoClient.GeocodeAddressAsync(query, ct);
     }
 
-    private static PopularDishDto ToPopularDishDto(RestaurantFoodStatRow row, string highlightTag, DateTime utcNow) =>
-        new(row.Food.ToFoodDto(utcNow), row.SoldCount, row.AverageRating, row.ReviewCount, highlightTag);
+    private static PopularDishDto ToPopularDishDto(RestaurantFoodStatRow row, string highlightTag, DateTime utcNow)
+    {
+        return new(row.Food.ToFoodDto(utcNow), row.SoldCount, row.AverageRating, row.ReviewCount, highlightTag);
+    }
 
     private static bool MatchesCollection(Restaurant restaurant, string collectionKey)
     {
@@ -518,21 +549,33 @@ public sealed class RestaurantService : IRestaurantService
 
     private static (int? OpenMinutes, int? CloseMinutes) ParseHoursWindow(string? hours)
     {
-        if (string.IsNullOrWhiteSpace(hours)) return (null, null);
+        if (string.IsNullOrWhiteSpace(hours))
+        {
+            return (null, null);
+        }
         var parts = hours.Split('-', StringSplitOptions.TrimEntries);
-        if (parts.Length != 2) return (null, null);
+        if (parts.Length != 2)
+        {
+            return (null, null);
+        }
         return (ParseTimeMinutes(parts[0]), ParseTimeMinutes(parts[1]));
     }
 
     private static int? ParseTimeMinutes(string value)
     {
-        if (!TimeSpan.TryParse(value, out var ts)) return null;
+        if (!TimeSpan.TryParse(value, out var ts))
+        {
+            return null;
+        }
         return (int)ts.TotalMinutes;
     }
 
     private static (string? Eta, string? Fee) EstimateDeliveryFromDistance(double? distanceKm)
     {
-        if (!distanceKm.HasValue) return (null, null);
+        if (!distanceKm.HasValue)
+        {
+            return (null, null);
+        }
         var mins = (int)Math.Min(60, Math.Max(15, Math.Round(15 + distanceKm.Value * 3)));
         var feeK = (int)Math.Max(10, Math.Round(10 + distanceKm.Value * 3));
         return ($"{mins}-{mins + 10}'", $"{feeK}k ship");

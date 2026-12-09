@@ -40,7 +40,10 @@ public static class CacheKeys
 {
     public const string FoodsAll = "foods:all";
     public const string RestaurantsAll = "restaurants:all";
-    public static string FoodDetail(int id) => $"food:{id}";
+    public static string FoodDetail(int id)
+    {
+        return $"food:{id}";
+    }
 }
 
 public static class ApprovalStatuses

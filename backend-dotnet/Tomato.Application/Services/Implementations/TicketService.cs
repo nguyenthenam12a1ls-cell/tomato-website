@@ -35,7 +35,7 @@ public sealed class TicketService : ITicketService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _ticketRepository.CreateAsync(new SupportTicket
+        var supportTicket = new SupportTicket
         {
             Type = "contact",
             Name = name,
@@ -45,14 +45,18 @@ public sealed class TicketService : ITicketService
             Status = "open",
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _ticketRepository.CreateAsync(supportTicket, ct);
 
         return created.ToDto();
     }
 
     public async Task<SupportTicketDto> CreateCustomerTicketAsync(int userId, CreateCustomerTicketRequest request, CancellationToken ct = default)
     {
-        if (userId <= 0) throw new UnauthorizedDomainException("Cần đăng nhập để gửi yêu cầu");
+        if (userId <= 0)
+        {
+            throw new UnauthorizedDomainException("Cần đăng nhập để gửi yêu cầu");
+        }
 
         var type = request.Type is not null && ValidTypes.Contains(request.Type) ? request.Type : "complaint";
         var subject = request.Subject.Trim();
@@ -80,7 +84,7 @@ public sealed class TicketService : ITicketService
         }
 
         var now = DateTime.UtcNow;
-        var created = await _ticketRepository.CreateAsync(new SupportTicket
+        var supportTicket = new SupportTicket
         {
             Type = type,
             UserId = userId,
@@ -94,7 +98,8 @@ public sealed class TicketService : ITicketService
             Status = "open",
             CreatedAt = now,
             UpdatedAt = now
-        }, ct);
+        };
+        var created = await _ticketRepository.CreateAsync(supportTicket, ct);
 
         await _auditLogRepository.LogActionAsync(
             userId,
@@ -119,21 +124,25 @@ public sealed class TicketService : ITicketService
         var page = Math.Max(1, query.Page);
         var limit = Math.Clamp(query.Limit, 1, 100);
         var (items, total) = await _ticketRepository.FindPaginatedAsync(page, limit, query.Status, query.Type, query.Search, ct);
-
-        return new PagedItemsResult<SupportTicketDto>(
-            items.Select(t => t.ToDto()).ToList(),
-            new PaginationMeta
+        var paginationMeta = new PaginationMeta
             {
                 Page = page,
                 Limit = limit,
                 Total = total,
                 TotalPages = Math.Max(1, (int)Math.Ceiling(total / (double)limit))
-            });
+            };
+
+        return new PagedItemsResult<SupportTicketDto>(
+            items.Select(t => t.ToDto()).ToList(),
+            paginationMeta);
     }
 
     public async Task<SupportTicketDto> ResolveTicketAsync(int actorId, int ticketId, ResolveTicketRequest request, CancellationToken ct = default)
     {
-        if (ticketId <= 0) throw new BusinessRuleException("ID ticket không hợp lệ");
+        if (ticketId <= 0)
+        {
+            throw new BusinessRuleException("ID ticket không hợp lệ");
+        }
         if (!string.IsNullOrWhiteSpace(request.Status) && !ValidStatuses.Contains(request.Status))
         {
             throw new BusinessRuleException("Trạng thái xử lý không hợp lệ");

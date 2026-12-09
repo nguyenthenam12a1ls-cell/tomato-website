@@ -16,7 +16,10 @@ public sealed class BannerController : ControllerBase
 {
     private readonly IBannerService _bannerService;
 
-    public BannerController(IBannerService bannerService) => _bannerService = bannerService;
+    public BannerController(IBannerService bannerService)
+    {
+        _bannerService = bannerService;
+    }
 
     [HttpGet]
     public async Task<IActionResult> ListPublicBanners([FromQuery] string? position, CancellationToken ct)
@@ -36,10 +39,7 @@ public sealed class BannerController : ControllerBase
     [HttpPost]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> CreateBanner(
-        [FromForm] CreateBannerRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> CreateBanner([FromForm] CreateBannerRequest request, IFormFile? image, CancellationToken ct)
     {
         var payload = image.ToUploadedPayload();
         try
@@ -49,18 +49,17 @@ public sealed class BannerController : ControllerBase
         }
         finally
         {
-            if (payload is not null) await payload.Content.DisposeAsync();
+            if (payload is not null)
+            {
+                await payload.Content.DisposeAsync();
+            }
         }
     }
 
     [HttpPut("{id}")]
     [Authorize(Policy = AuthPolicies.AdminOnly)]
     [Consumes("multipart/form-data")]
-    public async Task<IActionResult> UpdateBanner(
-        string id,
-        [FromForm] UpdateBannerRequest request,
-        IFormFile? image,
-        CancellationToken ct)
+    public async Task<IActionResult> UpdateBanner(string id, [FromForm] UpdateBannerRequest request, IFormFile? image, CancellationToken ct)
     {
         var parsedId = int.TryParse(id, out var num) ? num : -1;
         var payload = image.ToUploadedPayload();
@@ -71,7 +70,10 @@ public sealed class BannerController : ControllerBase
         }
         finally
         {
-            if (payload is not null) await payload.Content.DisposeAsync();
+            if (payload is not null)
+            {
+                await payload.Content.DisposeAsync();
+            }
         }
     }
 

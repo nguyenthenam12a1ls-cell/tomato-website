@@ -16,7 +16,10 @@ public sealed class HealthController : ControllerBase
 
     [HttpGet("/")]
     [Produces("text/plain")]
-    public IActionResult Root() => Content("API Working", "text/plain");
+    public IActionResult Root()
+    {
+        return Content("API Working", "text/plain");
+    }
 
     [HttpGet("/api/health/db")]
     public async Task<IActionResult> DatabaseHealth(CancellationToken ct)

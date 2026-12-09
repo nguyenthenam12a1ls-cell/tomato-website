@@ -78,5 +78,8 @@ public sealed class GeminiChatClient : IAiChatClient, IDisposable
         }
     }
 
-    public void Dispose() => _httpClient.Dispose();
+    public void Dispose()
+    {
+        _httpClient.Dispose();
+    }
 }

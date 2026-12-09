@@ -29,14 +29,20 @@ public static class JsonArrayHelper
 
     public static string SerializeStringList(IEnumerable<string>? items)
     {
-        if (items is null) return "[]";
+        if (items is null)
+        {
+            return "[]";
+        }
         var cleaned = items.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).ToList();
         return JsonSerializer.Serialize(cleaned);
     }
 
     public static string NormalizeTagStorageString(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return "[]";
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "[]";
+        }
         var parsed = ParseStringList(raw);
         return SerializeStringList(parsed);
     }

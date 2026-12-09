@@ -12,7 +12,10 @@ public sealed class RestaurantRepository : IRestaurantRepository
 {
     private readonly TomatoDbContext _db;
 
-    public RestaurantRepository(TomatoDbContext db) => _db = db;
+    public RestaurantRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
     public async Task<IReadOnlyList<RestaurantWithCounts>> FindPublicApprovedOrderedAsync(CancellationToken ct = default)
     {
@@ -52,11 +55,7 @@ public sealed class RestaurantRepository : IRestaurantRepository
         return rows.Select(x => new RestaurantWithCounts(x.Restaurant, x.FoodsCount, x.OrdersCount)).ToList();
     }
 
-    public async Task<IReadOnlyList<Restaurant>> FindWithLocationFilterAsync(
-        string? province,
-        string? district,
-        bool onlyApproved = true,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<Restaurant>> FindWithLocationFilterAsync(string? province, string? district, bool onlyApproved = true, CancellationToken ct = default)
     {
         var query = _db.Restaurants.AsNoTracking();
         if (onlyApproved)
@@ -82,9 +81,7 @@ public sealed class RestaurantRepository : IRestaurantRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<RestaurantFoodStatRow>> FindFoodsWithStatsByRestaurantIdAsync(
-        int restaurantId,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<RestaurantFoodStatRow>> FindFoodsWithStatsByRestaurantIdAsync(int restaurantId, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var foods = await _db.Foods
@@ -133,11 +130,15 @@ public sealed class RestaurantRepository : IRestaurantRepository
         }).ToList();
     }
 
-    public async Task<Restaurant?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Restaurants.FirstOrDefaultAsync(r => r.Id == id, ct);
+    public async Task<Restaurant?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Restaurants.FirstOrDefaultAsync(r => r.Id == id, ct);
+    }
 
-    public async Task<Restaurant?> FindByOwnerIdAsync(int ownerId, CancellationToken ct = default) =>
-        await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.OwnerId == ownerId, ct);
+    public async Task<Restaurant?> FindByOwnerIdAsync(int ownerId, CancellationToken ct = default)
+    {
+        return await _db.Restaurants.AsNoTracking().FirstOrDefaultAsync(r => r.OwnerId == ownerId, ct);
+    }
 
     public async Task<Restaurant> CreateAsync(Restaurant restaurant, CancellationToken ct = default)
     {

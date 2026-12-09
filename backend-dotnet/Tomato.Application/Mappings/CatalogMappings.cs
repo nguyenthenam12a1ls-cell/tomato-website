@@ -7,7 +7,9 @@ namespace Tomato.Application.Mappings;
 
 public static class Phase1Mappings
 {
-    public static UserProfileDto ToProfileDto(this User user) => new(
+    public static UserProfileDto ToProfileDto(this User user)
+    {
+        return new(
         user.Id,
         user.Name,
         user.Email,
@@ -22,8 +24,11 @@ public static class Phase1Mappings
         user.Dob,
         user.Gender,
         user.Bio);
+    }
 
-    public static CategoryDto ToDto(this Category category) => new(
+    public static CategoryDto ToDto(this Category category)
+    {
+        return new(
         category.Id,
         category.Name,
         category.Slug,
@@ -33,6 +38,7 @@ public static class Phase1Mappings
         category.OrderIndex,
         category.CreatedAt,
         category.UpdatedAt);
+    }
 
     public static int ParseEstimatedDeliveryMinutes(string? deliveryTime, int? restaurantId = null)
     {
@@ -55,7 +61,10 @@ public static class Phase1Mappings
                     inNumber = false;
                 }
             }
-            if (inNumber) numbers.Add(current);
+            if (inNumber)
+            {
+                numbers.Add(current);
+            }
 
             if (numbers.Count >= 2)
             {
@@ -71,11 +80,7 @@ public static class Phase1Mappings
         return restaurantId.HasValue ? 20 + (Math.Abs(restaurantId.Value) % 5) * 5 : 30;
     }
 
-    public static FoodDto ToFoodDto(
-        this Food food,
-        DateTime? utcNow = null,
-        double? averageRatingOverride = null,
-        int reviewCount = 0)
+    public static FoodDto ToFoodDto(this Food food, DateTime? utcNow = null, double? averageRatingOverride = null, int reviewCount = 0)
     {
         var now = utcNow ?? DateTime.UtcNow;
         var activeFlashSales = food.FlashSales
@@ -139,13 +144,9 @@ public static class Phase1Mappings
             FoodCustomizationCalculator.GetConfigForFood(food));
     }
 
-    public static RestaurantDto ToDto(
-        this Restaurant restaurant,
-        RestaurantCountDto? count = null,
-        double? distanceKm = null,
-        bool? isNearby = null,
-        string? estimatedDeliveryTime = null,
-        string? estimatedDeliveryFee = null) => new(
+    public static RestaurantDto ToDto(this Restaurant restaurant, RestaurantCountDto? count = null, double? distanceKm = null, bool? isNearby = null, string? estimatedDeliveryTime = null, string? estimatedDeliveryFee = null)
+    {
+        return new(
             restaurant.Id,
             restaurant.Name,
             restaurant.Description,
@@ -176,11 +177,17 @@ public static class Phase1Mappings
             isNearby,
             estimatedDeliveryTime,
             estimatedDeliveryFee);
+    }
 
-    public static RestaurantDto ToPublicDto(this RestaurantWithCounts item) =>
-        item.Restaurant.ToDto(new RestaurantCountDto(item.FoodsCount));
+    public static RestaurantDto ToPublicDto(this RestaurantWithCounts item)
+    {
+        var restaurantCountDto = new RestaurantCountDto(item.FoodsCount);
+        return item.Restaurant.ToDto(restaurantCountDto);
+    }
 
-    public static FlashSaleDto ToDto(this FlashSale fs) => new(
+    public static FlashSaleDto ToDto(this FlashSale fs)
+    {
+        return new(
         fs.Id,
         fs.FoodId,
         fs.DiscountPercent,
@@ -207,4 +214,5 @@ public static class Phase1Mappings
                 fs.Food.IsAvailable,
                 fs.Food.CreatedAt,
                 fs.Food.UpdatedAt));
+    }
 }

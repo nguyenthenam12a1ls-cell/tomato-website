@@ -8,8 +8,10 @@ public sealed class ApiResponse<T>
     public string Message { get; init; } = string.Empty;
     public T? Data { get; init; }
 
-    public static ApiResponse<T> Ok(string message, T? data = default) =>
-        new() { Success = true, Message = message, Data = data };
+    public static ApiResponse<T> Ok(string message, T? data = default)
+    {
+        return new() { Success = true, Message = message, Data = data };
+    }
 }
 
 public sealed class ApiErrorResponse

@@ -18,20 +18,14 @@ public sealed class FlashSaleService : IFlashSaleService
     private readonly ICacheService _cache;
     private readonly IAuditLogRepository _auditLogRepository;
 
-    public FlashSaleService(
-        IFlashSaleRepository flashSaleRepository,
-        ICacheService cache,
-        IAuditLogRepository auditLogRepository)
+    public FlashSaleService(IFlashSaleRepository flashSaleRepository, ICacheService cache, IAuditLogRepository auditLogRepository)
     {
         _flashSaleRepository = flashSaleRepository;
         _cache = cache;
         _auditLogRepository = auditLogRepository;
     }
 
-    public async Task<FlashSaleRotationResult> EnsureActiveFlashSalesAsync(
-        int count = FlashSaleDefaults.BatchSize,
-        int durationHours = FlashSaleDefaults.DurationHours,
-        CancellationToken ct = default)
+    public async Task<FlashSaleRotationResult> EnsureActiveFlashSalesAsync(int count = FlashSaleDefaults.BatchSize, int durationHours = FlashSaleDefaults.DurationHours, CancellationToken ct = default)
     {
         var active = await _flashSaleRepository.FindActiveWithFoodAsync(ct);
         if (active.Count > 0)
@@ -57,11 +51,7 @@ public sealed class FlashSaleService : IFlashSaleService
         }
     }
 
-    public async Task<FlashSaleRotationResult> RotateRandomFlashSalesAsync(
-        int count = FlashSaleDefaults.BatchSize,
-        int durationHours = FlashSaleDefaults.DurationHours,
-        ActorContext? actor = null,
-        CancellationToken ct = default)
+    public async Task<FlashSaleRotationResult> RotateRandomFlashSalesAsync(int count = FlashSaleDefaults.BatchSize, int durationHours = FlashSaleDefaults.DurationHours, ActorContext? actor = null, CancellationToken ct = default)
     {
         await RotationLock.WaitAsync(ct);
         try
@@ -83,10 +73,7 @@ public sealed class FlashSaleService : IFlashSaleService
         return result.FlashSales;
     }
 
-    public async Task<FlashSaleDto> CreateFlashSaleAsync(
-        CreateFlashSaleRequest request,
-        ActorContext actor,
-        CancellationToken ct = default)
+    public async Task<FlashSaleDto> CreateFlashSaleAsync(CreateFlashSaleRequest request, ActorContext actor, CancellationToken ct = default)
     {
         if (request.FoodId <= 0 || request.DiscountPercent <= 0 || request.SalePrice <= 0)
         {
@@ -104,8 +91,7 @@ public sealed class FlashSaleService : IFlashSaleService
 
         var food = await _flashSaleRepository.FindFoodByIdAsync(request.FoodId, ct)
             ?? throw new EntityNotFoundException("Không tìm thấy món ăn");
-
-        var created = await _flashSaleRepository.CreateWithFoodAsync(new FlashSale
+        var flashSale = new FlashSale
         {
             FoodId = food.Id,
             DiscountPercent = request.DiscountPercent,
@@ -113,7 +99,9 @@ public sealed class FlashSaleService : IFlashSaleService
             EndsAt = endsAtUtc,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
-        }, ct);
+        };
+
+        var created = await _flashSaleRepository.CreateWithFoodAsync(flashSale, ct);
 
         await _cache.RemoveAsync(CacheKeys.FoodsAll, ct);
         await _auditLogRepository.LogActionAsync(
@@ -150,11 +138,7 @@ public sealed class FlashSaleService : IFlashSaleService
             ct);
     }
 
-    private async Task<FlashSaleRotationResult> RotateInternalAsync(
-        int count,
-        int durationHours,
-        ActorContext? actor,
-        CancellationToken ct)
+    private async Task<FlashSaleRotationResult> RotateInternalAsync(int count, int durationHours, ActorContext? actor, CancellationToken ct)
     {
         var foods = await _flashSaleRepository.FindAvailableFoodsAsync(ct);
         if (foods.Count == 0)

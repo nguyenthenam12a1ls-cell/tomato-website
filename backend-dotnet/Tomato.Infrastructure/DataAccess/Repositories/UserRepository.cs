@@ -12,16 +12,25 @@ public sealed class UserRepository : IUserRepository
 {
     private readonly TomatoDbContext _db;
 
-    public UserRepository(TomatoDbContext db) => _db = db;
+    public UserRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<User?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    public async Task<User?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
 
-    public async Task<User?> FindByEmailAsync(string email, CancellationToken ct = default) =>
-        await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+    public async Task<User?> FindByEmailAsync(string email, CancellationToken ct = default)
+    {
+        return await _db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
+    }
 
-    public async Task<User?> FindByGoogleIdAsync(string googleId, CancellationToken ct = default) =>
-        await _db.Users.FirstOrDefaultAsync(u => u.GoogleId == googleId, ct);
+    public async Task<User?> FindByGoogleIdAsync(string googleId, CancellationToken ct = default)
+    {
+        return await _db.Users.FirstOrDefaultAsync(u => u.GoogleId == googleId, ct);
+    }
 
     public async Task<User> CreateAsync(User user, CancellationToken ct = default)
     {

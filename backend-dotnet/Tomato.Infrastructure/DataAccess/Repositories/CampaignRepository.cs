@@ -12,16 +12,25 @@ public sealed class CampaignRepository : ICampaignRepository
 {
     private readonly TomatoDbContext _db;
 
-    public CampaignRepository(TomatoDbContext db) => _db = db;
+    public CampaignRepository(TomatoDbContext db)
+    {
+        _db = db;
+    }
 
-    public async Task<IReadOnlyList<Campaign>> FindAllOrderedAsync(CancellationToken ct = default) =>
-        await _db.Campaigns.AsNoTracking().OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
+    public async Task<IReadOnlyList<Campaign>> FindAllOrderedAsync(CancellationToken ct = default)
+    {
+        return await _db.Campaigns.AsNoTracking().OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
+    }
 
-    public async Task<Campaign?> FindBySlugAsync(string slug, CancellationToken ct = default) =>
-        await _db.Campaigns.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == slug, ct);
+    public async Task<Campaign?> FindBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        return await _db.Campaigns.AsNoTracking().FirstOrDefaultAsync(c => c.Slug == slug, ct);
+    }
 
-    public async Task<Campaign?> FindByIdAsync(int id, CancellationToken ct = default) =>
-        await _db.Campaigns.FirstOrDefaultAsync(c => c.Id == id, ct);
+    public async Task<Campaign?> FindByIdAsync(int id, CancellationToken ct = default)
+    {
+        return await _db.Campaigns.FirstOrDefaultAsync(c => c.Id == id, ct);
+    }
 
     public async Task<Campaign> CreateAsync(Campaign campaign, CancellationToken ct = default)
     {

@@ -12,10 +12,7 @@ public sealed class UnpaidOrderCleanupWorker : BackgroundService
     private readonly IConfiguration _configuration;
     private readonly ILogger<UnpaidOrderCleanupWorker> _logger;
 
-    public UnpaidOrderCleanupWorker(
-        IServiceScopeFactory scopeFactory,
-        IConfiguration configuration,
-        ILogger<UnpaidOrderCleanupWorker> logger)
+    public UnpaidOrderCleanupWorker(IServiceScopeFactory scopeFactory, IConfiguration configuration, ILogger<UnpaidOrderCleanupWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _configuration = configuration;
