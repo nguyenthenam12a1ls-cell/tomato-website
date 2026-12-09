@@ -22,27 +22,21 @@ public sealed class CartController : ControllerBase
     [HttpPost("add")]
     public async Task<IActionResult> AddToCart([FromBody] CartItemMutationRequest request, CancellationToken ct)
     {
-        await _cartService.AddToCartAsync(this.GetCurrentUserId(), request.ItemId, ct);
+        await _cartService.AddToCartAsync(this.GetCurrentUserId(), request, ct);
         return Ok(ApiResponse<object>.Ok("Đã thêm vào giỏ hàng"));
     }
 
     [HttpPost("remove")]
     public async Task<IActionResult> RemoveFromCart([FromBody] CartItemMutationRequest request, CancellationToken ct)
     {
-        await _cartService.RemoveFromCartAsync(this.GetCurrentUserId(), request.ItemId, ct);
+        await _cartService.RemoveFromCartAsync(this.GetCurrentUserId(), request, ct);
         return Ok(ApiResponse<object>.Ok("Đã xóa món ăn khỏi giỏ hàng"));
     }
 
     [HttpPost("get")]
     public async Task<IActionResult> GetCart(CancellationToken ct)
     {
-        var cartData = await _cartService.GetCartAsync(this.GetCurrentUserId(), ct);
-        return Ok(new CartResponse
-        {
-            Success = true,
-            Message = "Thao tác giỏ hàng thành công",
-            Data = cartData,
-            CartData = cartData
-        });
+        var cart = await _cartService.GetCartAsync(this.GetCurrentUserId(), ct);
+        return Ok(cart);
     }
 }

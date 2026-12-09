@@ -16,6 +16,7 @@ public class Food
     public int Calories { get; set; }
     public string DietaryTags { get; set; } = "[]";
     public string Allergens { get; set; } = "[]";
+    public string CustomizationConfigJson { get; set; } = string.Empty;
     public int StockQuantity { get; set; } = 100;
     public bool IsAvailable { get; set; } = true;
     public DateTime CreatedAt { get; set; }

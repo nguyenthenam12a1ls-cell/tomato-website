@@ -184,8 +184,11 @@ public sealed class OrderService : IOrderService
             {
                 FoodId = i.Id,
                 FoodName = i.Name,
+                BasePrice = i.BasePrice,
                 FoodPrice = i.Price,
                 Quantity = i.Quantity,
+                OptionsSummary = i.OptionsSummary,
+                OptionsJson = i.OptionsJson,
                 CreatedAt = now
             }).ToList()
         };
@@ -212,7 +215,10 @@ public sealed class OrderService : IOrderService
         try
         {
             var lineItems = resolvedItems
-                .Select(i => new PaymentLineItemDto(i.Name, i.Price, i.Quantity))
+                .Select(i => new PaymentLineItemDto(
+                    string.IsNullOrEmpty(i.OptionsSummary) ? i.Name : $"{i.Name} ({i.OptionsSummary})",
+                    i.Price,
+                    i.Quantity))
                 .ToList();
 
             paymentResult = await paymentClient.InitiatePaymentAsync(new PaymentInitiationRequest(
@@ -625,7 +631,7 @@ public sealed class OrderService : IOrderService
         return cleaned;
     }
 
-    private async Task<(List<(int? Id, string Name, double Price, int Quantity)> Items, double Subtotal, int? RestaurantId)> ResolveAndPriceItemsAsync(
+    private async Task<(List<(int? Id, string Name, double BasePrice, double Price, int Quantity, string OptionsSummary, string OptionsJson)> Items, double Subtotal, int? RestaurantId)> ResolveAndPriceItemsAsync(
         IReadOnlyList<PlaceOrderItemRequest> requestedItems,
         CancellationToken ct)
     {
@@ -633,7 +639,7 @@ public sealed class OrderService : IOrderService
         if (itemIds.Count == 0)
         {
             var rawSubtotal = requestedItems.Sum(i => i.Price * i.Quantity);
-            return (requestedItems.Select(i => ((int?)null, i.Name, i.Price, i.Quantity)).ToList(), rawSubtotal, null);
+            return (requestedItems.Select(i => ((int?)null, i.Name, i.Price, i.Price, i.Quantity, string.Empty, "{}")).ToList(), rawSubtotal, null);
         }
 
         var dbFoods = await _orderRepository.FindFoodsWithActiveSaleByIdsAsync(itemIds, ct);
@@ -641,7 +647,7 @@ public sealed class OrderService : IOrderService
 
         double subtotal = 0;
         var restaurantIds = new HashSet<int>();
-        var resolved = new List<(int? Id, string Name, double Price, int Quantity)>(requestedItems.Count);
+        var resolved = new List<(int? Id, string Name, double BasePrice, double Price, int Quantity, string OptionsSummary, string OptionsJson)>(requestedItems.Count);
         var now = DateTime.UtcNow;
 
         foreach (var item in requestedItems)
@@ -667,9 +673,21 @@ public sealed class OrderService : IOrderService
             }
 
             var activeSale = dbFood.FlashSales.FirstOrDefault(fs => fs.IsActive && fs.EndsAt > now);
-            var unitPrice = activeSale?.SalePrice ?? dbFood.Price;
-            subtotal += unitPrice * item.Quantity;
-            resolved.Add((dbFood.Id, dbFood.Name, unitPrice, item.Quantity));
+            var baseEffectivePrice = activeSale?.SalePrice ?? dbFood.Price;
+            var resolvedCustomization = FoodCustomizationCalculator.ResolveAndPrice(
+                dbFood,
+                baseEffectivePrice,
+                item.Customization);
+
+            subtotal += resolvedCustomization.FinalUnitPrice * item.Quantity;
+            resolved.Add((
+                dbFood.Id,
+                dbFood.Name,
+                resolvedCustomization.BasePrice,
+                resolvedCustomization.FinalUnitPrice,
+                item.Quantity,
+                resolvedCustomization.OptionsSummary,
+                resolvedCustomization.OptionsJson));
         }
 
         if (restaurantIds.Count > 1)

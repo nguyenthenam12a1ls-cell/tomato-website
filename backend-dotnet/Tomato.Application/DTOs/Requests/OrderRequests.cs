@@ -13,12 +13,23 @@ public sealed class OrderAddressDto
     public string Phone { get; set; } = string.Empty;
 }
 
+public sealed class FoodCustomizationSelectionRequest
+{
+    public string? SizeCode { get; set; }
+    public List<string> ToppingCodes { get; set; } = [];
+    public string? SpiceLevel { get; set; }
+    public string? SugarLevel { get; set; }
+    public string? IceLevel { get; set; }
+    public List<string> ExcludedIngredients { get; set; } = [];
+}
+
 public sealed class PlaceOrderItemRequest
 {
     public int? Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public double Price { get; set; }
     public int Quantity { get; set; }
+    public FoodCustomizationSelectionRequest? Customization { get; set; }
 }
 
 public sealed class PlaceOrderRequest

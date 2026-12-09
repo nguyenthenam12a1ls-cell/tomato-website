@@ -103,5 +103,8 @@ public static class Phase2Mappings
             i.Quantity,
             i.CreatedAt,
             i.FoodName,
-            i.FoodPrice)).ToList());
+            i.FoodPrice,
+            i.BasePrice > 0 ? i.BasePrice : i.FoodPrice,
+            i.OptionsSummary,
+            i.OptionsJson)).ToList());
 }

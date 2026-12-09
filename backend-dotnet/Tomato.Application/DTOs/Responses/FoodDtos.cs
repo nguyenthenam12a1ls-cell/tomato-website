@@ -33,7 +33,8 @@ public sealed record FoodDto(
     double DiscountPercent,
     double AverageRating = 0,
     int ReviewCount = 0,
-    int EstimatedDeliveryMinutes = 30);
+    int EstimatedDeliveryMinutes = 30,
+    FoodCustomizationConfigDto? CustomizationConfig = null);
 
 public sealed record SearchFoodSuggestionDto(
     int Id,

@@ -22,6 +22,7 @@ public sealed class FoodConfiguration : IEntityTypeConfiguration<Food>
         b.Property(x => x.Calories).HasColumnName("calories").HasDefaultValue(0);
         b.Property(x => x.DietaryTags).HasColumnName("dietaryTags").HasDefaultValue("[]");
         b.Property(x => x.Allergens).HasColumnName("allergens").HasDefaultValue("[]");
+        b.Property(x => x.CustomizationConfigJson).HasColumnName("customizationConfigJson").HasDefaultValue(string.Empty);
         b.Property(x => x.StockQuantity).HasColumnName("stockQuantity").HasDefaultValue(100);
         b.Property(x => x.IsAvailable).HasColumnName("isAvailable").HasDefaultValue(true);
         b.Property(x => x.CreatedAt).HasColumnName("createdAt");

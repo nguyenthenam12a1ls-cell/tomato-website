@@ -20,8 +20,11 @@ public sealed class CartRepository : ICartRepository
 
     public async Task<Cart> GetOrCreateCartWithItemsAsync(int userId, CancellationToken ct = default)
     {
+        var now = DateTime.UtcNow;
         var cart = await _db.Carts
             .Include(c => c.Items)
+            .ThenInclude(ci => ci.Food)
+            .ThenInclude(f => f.FlashSales.Where(fs => fs.IsActive && fs.EndsAt > now))
             .FirstOrDefaultAsync(c => c.UserId == userId, ct);
 
         if (cart is not null)
@@ -29,7 +32,6 @@ public sealed class CartRepository : ICartRepository
             return cart;
         }
 
-        var now = DateTime.UtcNow;
         cart = new Cart
         {
             UserId = userId,
@@ -41,15 +43,27 @@ public sealed class CartRepository : ICartRepository
         return cart;
     }
 
-    public async Task IncrementItemAsync(int cartId, int foodId, CancellationToken ct = default)
+    public async Task IncrementItemAsync(
+        int cartId,
+        int foodId,
+        string optionHash = "default",
+        string optionsJson = "{}",
+        int quantity = 1,
+        CancellationToken ct = default)
     {
+        var normalizedHash = string.IsNullOrWhiteSpace(optionHash) ? "default" : optionHash.Trim();
+        var addQty = Math.Max(1, quantity);
         var existing = await _db.CartItems
-            .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.FoodId == foodId, ct);
+            .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.FoodId == foodId && ci.OptionHash == normalizedHash, ct);
 
         var now = DateTime.UtcNow;
         if (existing is not null)
         {
-            existing.Quantity += 1;
+            existing.Quantity += addQty;
+            if (!string.IsNullOrWhiteSpace(optionsJson))
+            {
+                existing.OptionsJson = optionsJson;
+            }
             existing.UpdatedAt = now;
         }
         else
@@ -58,7 +72,9 @@ public sealed class CartRepository : ICartRepository
             {
                 CartId = cartId,
                 FoodId = foodId,
-                Quantity = 1,
+                OptionHash = normalizedHash,
+                OptionsJson = string.IsNullOrWhiteSpace(optionsJson) ? "{}" : optionsJson,
+                Quantity = addQty,
                 CreatedAt = now,
                 UpdatedAt = now
             }, ct);
@@ -67,10 +83,22 @@ public sealed class CartRepository : ICartRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task DecrementItemAsync(int cartId, int foodId, CancellationToken ct = default)
+    public async Task DecrementItemAsync(int cartId, int foodId, string? optionHash = null, CancellationToken ct = default)
     {
-        var existing = await _db.CartItems
-            .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.FoodId == foodId, ct);
+        CartItem? existing = null;
+        if (!string.IsNullOrWhiteSpace(optionHash))
+        {
+            var normalizedHash = optionHash.Trim();
+            existing = await _db.CartItems
+                .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.FoodId == foodId && ci.OptionHash == normalizedHash, ct);
+        }
+        else
+        {
+            existing = await _db.CartItems
+                .Where(ci => ci.CartId == cartId && ci.FoodId == foodId)
+                .OrderByDescending(ci => ci.UpdatedAt)
+                .FirstOrDefaultAsync(ct);
+        }
 
         if (existing is null) return;
 

@@ -1,5 +1,6 @@
 using Tomato.Application.DTOs.Responses;
 using Tomato.Application.Interfaces.Repositories;
+using Tomato.Application.Services.Implementations;
 using Tomato.Domain.Entities;
 
 namespace Tomato.Application.Mappings;
@@ -134,7 +135,8 @@ public static class Phase1Mappings
             discountPercent,
             rating,
             reviewCount,
-            deliveryMinutes);
+            deliveryMinutes,
+            FoodCustomizationCalculator.GetConfigForFood(food));
     }
 
     public static RestaurantDto ToDto(

@@ -331,4 +331,65 @@ public sealed class OrderPaymentTests
         capturedOrder!.DiscountAmount.Should().Be(15.0);
         capturedOrder.VoucherCode.Should().Be("TOMATO5");
     }
+
+    [Fact]
+    public async Task PlaceOrder_WithCustomizations_ShouldIgnoreFrontendPriceAndPersistSnapshot()
+    {
+        var orderRepo = new Mock<IOrderRepository>();
+        var paymentFactory = new Mock<IPaymentClientFactory>();
+        var stripeClient = new Mock<IPaymentClient>();
+
+        orderRepo.Setup(r => r.FindFoodsWithActiveSaleByIdsAsync(It.IsAny<IReadOnlyList<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new Food { Id = 1, Name = "Pho Bo", Price = 10.0, Category = "Châu Á", IsAvailable = true, StockQuantity = 50, RestaurantId = 1 }]);
+
+        Order? capturedOrder = null;
+        orderRepo.Setup(r => r.CreateOrderAndClearCartAsync(It.IsAny<Order>(), 5, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Order o, int _, int? _, int? _, CancellationToken _) =>
+            {
+                o.Id = 902;
+                capturedOrder = o;
+                return o;
+            });
+
+        stripeClient.Setup(c => c.InitiatePaymentAsync(It.IsAny<PaymentInitiationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentInitiationResult(true, PaymentMethods.Stripe, "https://checkout.stripe.com/pay/cs_custom", "cs_custom", null, null));
+        paymentFactory.Setup(f => f.GetClient(PaymentMethods.Stripe)).Returns(stripeClient.Object);
+
+        var svc = CreateOrderService(orderRepo, paymentFactory);
+
+        // Frontend tries to forge price = 0.01; backend must compute 10 + 4 (Size L) + 1.5 (cheese) + 1.0 (egg) = 16.50
+        var req = SampleRequest("stripe");
+        req.Items =
+        [
+            new PlaceOrderItemRequest
+            {
+                Id = 1,
+                Name = "Pho Bo",
+                Price = 0.01,
+                Quantity = 2,
+                Customization = new FoodCustomizationSelectionRequest
+                {
+                    SizeCode = "L",
+                    ToppingCodes = ["cheese", "egg"],
+                    SpiceLevel = "Cay vừa",
+                    ExcludedIngredients = ["Hành lá"]
+                }
+            }
+        ];
+
+        await svc.PlaceOrderAsync(5, req, "http://localhost:5173", "http://localhost:4000", "127.0.0.1");
+
+        capturedOrder.Should().NotBeNull();
+        capturedOrder!.Subtotal.Should().Be(33.0);
+        var orderItem = capturedOrder.Items.Should().ContainSingle().Subject;
+        orderItem.BasePrice.Should().Be(10.0);
+        orderItem.FoodPrice.Should().Be(16.5);
+        orderItem.OptionsSummary.Should().Contain("Size L").And.Contain("Phô mai Mozzarella").And.Contain("Cay vừa").And.Contain("Hành lá");
+        orderItem.OptionsJson.Should().Contain("\"finalUnitPrice\":16.5");
+
+        // Invalid topping code must be rejected by server
+        req.Items[0].Customization!.ToppingCodes = ["hacked_free_topping"];
+        await FluentActions.Invoking(() => svc.PlaceOrderAsync(5, req, "http://localhost:5173", "http://localhost:4000", "127.0.0.1"))
+            .Should().ThrowAsync<BusinessRuleException>();
+    }
 }

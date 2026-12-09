@@ -3,12 +3,21 @@ using Tomato.Application.DTOs.Requests;
 
 namespace Tomato.Application.DTOs.Responses;
 
+public sealed record CartDetailedItemDto(
+    int FoodId,
+    string OptionHash,
+    string OptionsSummary,
+    string OptionsJson,
+    int Quantity,
+    double FinalUnitPrice);
+
 public sealed class CartResponse
 {
     public bool Success { get; init; } = true;
     public string Message { get; init; } = string.Empty;
     public IReadOnlyDictionary<string, int> Data { get; init; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<string, int> CartData { get; init; } = new Dictionary<string, int>();
+    public IReadOnlyList<CartDetailedItemDto> Items { get; init; } = [];
 }
 
 public sealed record OrderItemDto(
@@ -20,7 +29,10 @@ public sealed record OrderItemDto(
     int Quantity,
     DateTime CreatedAt,
     string Name,
-    double Price);
+    double Price,
+    double BasePrice = 0,
+    string OptionsSummary = "",
+    string OptionsJson = "{}");
 
 public sealed record OrderDto(
     int Id,
