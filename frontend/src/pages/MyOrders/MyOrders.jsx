@@ -420,6 +420,9 @@ const MyOrders = () => {
                           )}
                           <div>
                             <p className="font-medium text-on-surface">{item.name}</p>
+                            {item.optionsSummary && (
+                              <p className="text-xs text-primary font-medium mt-0.5">{item.optionsSummary}</p>
+                            )}
                             <p className="text-sm text-on-surface-variant">Số lượng: {item.quantity}</p>
                           </div>
                         </div>

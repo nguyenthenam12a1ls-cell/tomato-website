@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 const Cart = () => {
   const {
     cartItems,
+    cartEntries = [],
     food_list,
     removeFromCart,
     totalAmount,
@@ -148,47 +149,81 @@ const Cart = () => {
           )}
 
           <div className="space-y-stack-md">
-            {food_list.map((item) => {
-              if (cartItems[item.id] > 0) {
-                const unitPrice = getEffectivePrice ? getEffectivePrice(item) : item.price;
-                const hasPromo = unitPrice < item.price;
-                return (
-                  <div key={item.id} className="bg-surface-container-lowest p-stack-md rounded-xl border border-outline-variant flex gap-stack-md transition-all duration-200 hover:shadow-md">
-                    <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
-                      <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
+            {(cartEntries.length > 0
+              ? cartEntries
+              : food_list
+                  .filter((f) => cartItems[f.id] > 0)
+                  .map((f) => ({
+                    cartKey: `${f.id}::default`,
+                    foodId: f.id,
+                    optionHash: 'default',
+                    optionsSummary: '',
+                    customization: null,
+                    quantity: cartItems[f.id],
+                    unitPrice: getEffectivePrice ? getEffectivePrice(f) : f.price,
+                  }))
+            ).map((entry) => {
+              const item = food_list.find((f) => f.id === entry.foodId);
+              if (!item || entry.quantity <= 0) return null;
+              const unitPrice = Number(entry.unitPrice || (getEffectivePrice ? getEffectivePrice(item) : item.price));
+              const hasPromo = !entry.optionsSummary && unitPrice < item.price;
+              return (
+                <div key={entry.cartKey} className="bg-surface-container-lowest p-stack-md rounded-xl border border-outline-variant flex gap-stack-md transition-all duration-200 hover:shadow-md">
+                  <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
+                    <img className="w-full h-full object-cover" src={url + "/images/" + item.image} alt={item.name} />
+                  </div>
+
+                  <div className="flex-grow flex flex-col justify-between">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
+                        <h3 className="font-label-md text-label-md text-on-surface font-bold line-clamp-1">{item.name}</h3>
+                        {entry.optionsSummary && (
+                          <p className="text-xs text-primary font-medium mt-0.5 leading-snug">
+                            {entry.optionsSummary}
+                          </p>
+                        )}
+                        <p className="text-label-sm text-label-sm text-on-surface-variant line-clamp-1 mt-1">
+                          ${unitPrice.toFixed(2)} / phần
+                          {hasPromo && <span className="ml-2 line-through opacity-60">${item.price.toFixed(2)}</span>}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(entry.foodId, entry.optionHash)}
+                        className="text-outline hover:text-error transition-colors p-1"
+                      >
+                        <span className="material-symbols-outlined text-[20px]">delete</span>
+                      </button>
                     </div>
 
-                    <div className="flex-grow flex flex-col justify-between">
-                      <div className="flex justify-between items-start">
-                        <div className="cursor-pointer" onClick={() => navigate(`/food/${item.id}`)}>
-                          <h3 className="font-label-md text-label-md text-on-surface font-bold line-clamp-1">{item.name}</h3>
-                          <p className="text-label-sm text-label-sm text-on-surface-variant line-clamp-1 mt-1">
-                            ${unitPrice.toFixed(2)} / phần
-                            {hasPromo && <span className="ml-2 line-through opacity-60">${item.price.toFixed(2)}</span>}
-                          </p>
-                        </div>
-                        <button onClick={() => removeFromCart(item.id)} className="text-outline hover:text-error transition-colors p-1">
-                          <span className="material-symbols-outlined text-[20px]">delete</span>
+                    <div className="flex justify-between items-center mt-stack-sm">
+                      <div className="flex items-center gap-3 bg-surface-container rounded-full px-3 py-1">
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(entry.foodId, entry.optionHash)}
+                          className="w-6 h-6 flex items-center justify-center text-primary font-bold hover:bg-surface-container-highest rounded-full transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>remove</span>
+                        </button>
+                        <span className="font-label-md text-[14px] w-4 text-center select-none">{entry.quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addToCart(entry.foodId, {
+                              optionHash: entry.optionHash,
+                              customization: entry.customization,
+                            })
+                          }
+                          className="w-6 h-6 flex items-center justify-center text-primary font-bold hover:bg-surface-container-highest rounded-full transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>add</span>
                         </button>
                       </div>
-
-                      <div className="flex justify-between items-center mt-stack-sm">
-                        <div className="flex items-center gap-3 bg-surface-container rounded-full px-3 py-1">
-                          <button onClick={() => removeFromCart(item.id)} className="w-6 h-6 flex items-center justify-center text-primary font-bold hover:bg-surface-container-highest rounded-full transition-colors">
-                            <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>remove</span>
-                          </button>
-                          <span className="font-label-md text-[14px] w-4 text-center select-none">{cartItems[item.id]}</span>
-                          <button onClick={() => addToCart(item.id)} className="w-6 h-6 flex items-center justify-center text-primary font-bold hover:bg-surface-container-highest rounded-full transition-colors">
-                            <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>add</span>
-                          </button>
-                        </div>
-                        <span className="font-label-md text-[16px] md:text-label-md text-primary font-bold">${(unitPrice * cartItems[item.id]).toFixed(2)}</span>
-                      </div>
+                      <span className="font-label-md text-[16px] md:text-label-md text-primary font-bold">${(unitPrice * entry.quantity).toFixed(2)}</span>
                     </div>
                   </div>
-                );
-              }
-              return null;
+                </div>
+              );
             })}
 
             {subtotal === 0 && (

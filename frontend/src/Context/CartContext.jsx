@@ -8,6 +8,10 @@ import { voucherApi } from "../api/voucherApi";
 import { ConfirmDialog } from "../components/ui";
 import { getBulkDiscountInfo } from "../utils/promoOffers";
 import {
+    computePreviewCustomization,
+    parseSelectionFromOptionsJson,
+} from "../utils/foodCustomization";
+import {
     addSearchHistoryTerm,
     clearSearchHistory,
     loadSearchHistory,
@@ -29,7 +33,7 @@ export const getEffectivePrice = (food) => {
 };
 
 const CartContextProvider = (props) => {
-    const [cartItems, setCartItems] = useState({});
+    const [cartEntries, setCartEntries] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
     const [searchHistory, setSearchHistory] = useState(() => loadSearchHistory());
     const [wishlist, setWishlist] = useState([]);
@@ -74,6 +78,26 @@ const CartContextProvider = (props) => {
         staleTime: 1000 * 60 * 5,
     });
 
+    const cartItems = useMemo(() => {
+        const map = {};
+        for (const entry of cartEntries) {
+            if (entry.quantity > 0) {
+                const k = String(entry.foodId);
+                map[k] = (map[k] || 0) + entry.quantity;
+            }
+        }
+        return map;
+    }, [cartEntries]);
+
+    const setCartItems = useCallback((updater) => {
+        if (typeof updater === "function") {
+            return;
+        }
+        if (!updater || Object.keys(updater).length === 0) {
+            setCartEntries([]);
+        }
+    }, []);
+
     const activeRestaurant = useMemo(() => {
         for (const idStr of Object.keys(cartItems)) {
             if (cartItems[idStr] > 0) {
@@ -89,7 +113,54 @@ const CartContextProvider = (props) => {
         return null;
     }, [cartItems, food_list]);
 
-    const addToCart = useCallback(async (itemId) => {
+    const loadCartData = useCallback(async () => {
+        try {
+            const response = await cartApi.getCart();
+            const detailed = response.data?.items;
+            if (Array.isArray(detailed)) {
+                setCartEntries(
+                    detailed
+                        .filter((ci) => ci.quantity > 0)
+                        .map((ci) => ({
+                            cartKey: `${ci.foodId}::${ci.optionHash || "default"}`,
+                            foodId: ci.foodId,
+                            optionHash: ci.optionHash || "default",
+                            optionsSummary: ci.optionsSummary || "",
+                            customization: parseSelectionFromOptionsJson(ci.optionsJson),
+                            quantity: ci.quantity,
+                            unitPrice: Number(ci.finalUnitPrice || 0),
+                        }))
+                );
+            } else {
+                const map = response.data?.cartData || response.data?.data || {};
+                setCartEntries(
+                    Object.entries(map)
+                        .filter(([, q]) => q > 0)
+                        .map(([idStr, qty]) => {
+                            const f = food_list.find((x) => String(x.id) === idStr);
+                            return {
+                                cartKey: `${idStr}::default`,
+                                foodId: Number(idStr),
+                                optionHash: "default",
+                                optionsSummary: "",
+                                customization: null,
+                                quantity: qty,
+                                unitPrice: f ? getEffectivePrice(f) : 0,
+                            };
+                        })
+                );
+            }
+        } catch (error) {
+            console.error("Lỗi: Không thể tải giỏ hàng.", error);
+            setCartEntries([]);
+        }
+    }, [food_list]);
+
+    const addToCart = useCallback(async (itemId, options = {}) => {
+        const qtyToAdd = Math.max(1, Number(options?.quantity || 1));
+        const customization = options?.customization || null;
+        const explicitHash = options?.optionHash || null;
+
         const product = food_list.find((f) => String(f.id) === String(itemId));
         if (product) {
             if (product.isAvailable === false || (typeof product.stockQuantity === "number" && product.stockQuantity <= 0)) {
@@ -97,7 +168,7 @@ const CartContextProvider = (props) => {
                 return false;
             }
             const currentQty = cartItems[itemId] || 0;
-            if (typeof product.stockQuantity === "number" && currentQty + 1 > product.stockQuantity) {
+            if (typeof product.stockQuantity === "number" && currentQty + qtyToAdd > product.stockQuantity) {
                 toast.warning(`Chỉ còn ${product.stockQuantity} phần "${product.name}".`);
                 return false;
             }
@@ -108,6 +179,7 @@ const CartContextProvider = (props) => {
             ) {
                 setSwitchPrompt({
                     itemId,
+                    options,
                     currentRestaurantName: activeRestaurant.name,
                     newRestaurantName: product.restaurant?.name || `Nhà hàng #${product.restaurantId}`,
                 });
@@ -115,29 +187,79 @@ const CartContextProvider = (props) => {
             }
         }
 
-        setCartItems((prev) => ({ ...prev, [itemId]: (prev[itemId] || 0) + 1 }));
+        const basePrice = product ? getEffectivePrice(product) : 0;
+        const preview = computePreviewCustomization(product, basePrice, customization);
+        const targetHash = explicitHash || preview.localKey || "default";
+        const targetKey = `${itemId}::${targetHash}`;
+
+        setCartEntries((prev) => {
+            const idx = prev.findIndex((e) => e.cartKey === targetKey);
+            if (idx >= 0) {
+                const updated = [...prev];
+                updated[idx] = { ...updated[idx], quantity: updated[idx].quantity + qtyToAdd };
+                return updated;
+            }
+            return [
+                ...prev,
+                {
+                    cartKey: targetKey,
+                    foodId: Number(itemId),
+                    optionHash: targetHash,
+                    optionsSummary: preview.optionsSummary,
+                    customization,
+                    quantity: qtyToAdd,
+                    unitPrice: preview.unitPrice,
+                },
+            ];
+        });
+
         if (token) {
-            await cartApi.addToCart(itemId);
+            await cartApi.addToCart(itemId, {
+                optionHash: explicitHash || undefined,
+                quantity: qtyToAdd,
+                customization: customization || undefined,
+            });
+            await loadCartData();
         }
         return true;
-    }, [food_list, cartItems, activeRestaurant, token]);
+    }, [food_list, cartItems, activeRestaurant, token, loadCartData]);
 
     const confirmSwitchRestaurant = async () => {
         if (!switchPrompt) return;
-        const { itemId } = switchPrompt;
+        const { itemId, options = {} } = switchPrompt;
+        const qtyToAdd = Math.max(1, Number(options?.quantity || 1));
+        const customization = options?.customization || null;
         setSwitchingCart(true);
         try {
             if (token) {
-                // Xóa các món cũ khỏi DB cart trước khi thêm món của quán mới
-                const entries = Object.entries(cartItems).filter(([, qty]) => qty > 0);
-                for (const [oldId, qty] of entries) {
-                    for (let i = 0; i < qty; i++) {
-                        await cartApi.removeFromCart(Number(oldId));
+                for (const entry of cartEntries) {
+                    for (let i = 0; i < entry.quantity; i++) {
+                        await cartApi.removeFromCart(Number(entry.foodId), {
+                            optionHash: entry.optionHash,
+                        });
                     }
                 }
-                await cartApi.addToCart(itemId);
+                await cartApi.addToCart(itemId, {
+                    quantity: qtyToAdd,
+                    customization: customization || undefined,
+                });
+                await loadCartData();
+            } else {
+                const product = food_list.find((f) => String(f.id) === String(itemId));
+                const preview = computePreviewCustomization(product, product ? getEffectivePrice(product) : 0, customization);
+                const targetHash = preview.localKey || "default";
+                setCartEntries([
+                    {
+                        cartKey: `${itemId}::${targetHash}`,
+                        foodId: Number(itemId),
+                        optionHash: targetHash,
+                        optionsSummary: preview.optionsSummary,
+                        customization,
+                        quantity: qtyToAdd,
+                        unitPrice: preview.unitPrice,
+                    },
+                ]);
             }
-            setCartItems({ [itemId]: 1 });
             toast.success("Đã chuyển giỏ hàng sang nhà hàng mới");
             setSwitchPrompt(null);
         } catch {
@@ -147,38 +269,47 @@ const CartContextProvider = (props) => {
         }
     };
 
-    const removeFromCart = useCallback(async (itemId) => {
-        setCartItems((prev) => ({
-            ...prev,
-            [itemId]: Math.max(0, (prev[itemId] || 0) - 1),
-        }));
+    const removeFromCart = useCallback(async (itemId, optionHash = null) => {
+        setCartEntries((prev) => {
+            const idx = optionHash
+                ? prev.findIndex((e) => e.foodId === Number(itemId) && e.optionHash === optionHash)
+                : prev.findIndex((e) => e.foodId === Number(itemId));
+            if (idx < 0) return prev;
+            const target = prev[idx];
+            if (target.quantity > 1) {
+                const updated = [...prev];
+                updated[idx] = { ...target, quantity: target.quantity - 1 };
+                return updated;
+            }
+            return prev.filter((_, i) => i !== idx);
+        });
         if (token) {
-            await cartApi.removeFromCart(itemId);
+            await cartApi.removeFromCart(itemId, optionHash ? { optionHash } : {});
+            await loadCartData();
         }
-    }, [token]);
+    }, [token, loadCartData]);
 
     const totalAmount = useMemo(() => {
         let amount = 0;
-        for (const item in cartItems) {
-            if (cartItems[item] > 0) {
-                const itemInfo = food_list.find((product) => String(product.id) === item);
-                if (itemInfo) {
-                    amount += getEffectivePrice(itemInfo) * cartItems[item];
+        for (const entry of cartEntries) {
+            if (entry.quantity > 0) {
+                const unit = Number(entry.unitPrice || 0);
+                if (unit > 0) {
+                    amount += unit * entry.quantity;
+                } else {
+                    const itemInfo = food_list.find((product) => product.id === entry.foodId);
+                    if (itemInfo) {
+                        amount += getEffectivePrice(itemInfo) * entry.quantity;
+                    }
                 }
             }
         }
         return Number(amount.toFixed(2));
-    }, [cartItems, food_list]);
+    }, [cartEntries, food_list]);
 
     const totalCartQuantity = useMemo(() => {
-        let totalQty = 0;
-        for (const item in cartItems) {
-            if (cartItems[item] > 0) {
-                totalQty += Number(cartItems[item]) || 0;
-            }
-        }
-        return totalQty;
-    }, [cartItems]);
+        return cartEntries.reduce((sum, entry) => sum + (entry.quantity > 0 ? entry.quantity : 0), 0);
+    }, [cartEntries]);
 
     const bulkDiscountInfo = useMemo(
         () => getBulkDiscountInfo(totalCartQuantity, totalAmount),
@@ -206,16 +337,6 @@ const CartContextProvider = (props) => {
         }
     }, []);
 
-    const loadCartData = async () => {
-        try {
-            const response = await cartApi.getCart();
-            setCartItems(response.data.cartData || response.data.data || {});
-        } catch (error) {
-            console.error("Lỗi: Không thể tải giỏ hàng.", error);
-            setCartItems({});
-        }
-    };
-
     const fetchWishlist = async () => {
         try {
             const res = await cartApi.getWishlist();
@@ -234,7 +355,7 @@ const CartContextProvider = (props) => {
         } else {
             setWishlist([]);
         }
-    }, [token, url]);
+    }, [token, url, loadCartData]);
 
     const recordSearchHistory = useCallback((term) => {
         setSearchHistory(addSearchHistoryTerm(term));
@@ -267,7 +388,9 @@ const CartContextProvider = (props) => {
         isFoodListLoading,
         isFoodListError,
         cartItems,
+        cartEntries,
         setCartItems,
+        setCartEntries,
         addToCart,
         removeFromCart,
         totalAmount,
@@ -294,6 +417,8 @@ const CartContextProvider = (props) => {
         isFoodListLoading,
         isFoodListError,
         cartItems,
+        cartEntries,
+        setCartItems,
         addToCart,
         removeFromCart,
         totalAmount,

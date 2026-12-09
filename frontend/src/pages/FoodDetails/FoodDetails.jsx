@@ -6,7 +6,13 @@ import { foodApi } from '../../api/foodApi';
 import { toast } from 'react-toastify';
 import { Badge, Button, EmptyState } from '../../components/ui';
 import FoodReviewsSection from '../../components/FoodReviewsSection/FoodReviewsSection';
+import FoodCustomizer from '../../components/FoodCustomizer/FoodCustomizer';
 import { getBulkDiscountInfo, getDishScatteredVoucher } from '../../utils/promoOffers';
+import {
+    computePreviewCustomization,
+    createDefaultSelection,
+    getCustomizationConfig,
+} from '../../utils/foodCustomization';
 
 const SPICY_LABELS = ['Không cay', 'Cay ít', 'Cay vừa', 'Siêu cay'];
 
@@ -20,6 +26,7 @@ const FoodDetails = () => {
     const [reviews, setReviews] = useState([]);
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState("");
+    const [selection, setSelection] = useState(() => createDefaultSelection(null));
 
     const food = useMemo(() => {
         if (!food_list || food_list.length === 0) return null;
@@ -67,6 +74,7 @@ const FoodDetails = () => {
     useEffect(() => {
         if (food) {
             fetchReviews(food._id || food.id);
+            setSelection(createDefaultSelection(getCustomizationConfig(food)));
         }
     }, [food]);
 
@@ -105,25 +113,24 @@ const FoodDetails = () => {
     const discountPercent = food.discountPercent || food.activeFlashSale?.discountPercent || 0;
     const outOfStock = food.isAvailable === false || Number(food.stockQuantity ?? 100) <= 0;
     const maxStock = typeof food.stockQuantity === "number" ? Math.max(1, food.stockQuantity) : 99;
-    const displayPrice = (unitPrice * quantity).toFixed(2);
+
+    const customPreview = computePreviewCustomization(food, unitPrice, selection);
+    const configuredUnitPrice = customPreview.unitPrice;
+    const displayPrice = (configuredUnitPrice * quantity).toFixed(2);
 
     const dietaryTags = Array.isArray(food.dietaryTags) ? food.dietaryTags : [];
     const allergens = Array.isArray(food.allergens) ? food.allergens : [];
-    const dishOffer = getDishScatteredVoucher({ id: actualId, price: unitPrice }, vouchers);
-    const qtyBulkInfo = getBulkDiscountInfo(quantity, unitPrice * quantity);
+    const dishOffer = getDishScatteredVoucher({ id: actualId, price: configuredUnitPrice }, vouchers);
+    const qtyBulkInfo = getBulkDiscountInfo(quantity, configuredUnitPrice * quantity);
     const isOfferClaimed = dishOffer ? claimedVoucherCodes.includes(dishOffer.code) : false;
 
     const handleAddToCart = async () => {
         if (outOfStock) return;
-        let ok = true;
-        for (let i = 0; i < quantity; i++) {
-            const added = await addToCart(actualId);
-            if (!added) {
-                ok = false;
-                break;
-            }
-        }
-        if (ok) {
+        const added = await addToCart(actualId, {
+            quantity,
+            customization: selection,
+        });
+        if (added) {
             toast.success(`Đã thêm ${quantity} x ${food.name} vào giỏ hàng`);
             navigate('/cart');
         }
@@ -209,11 +216,24 @@ const FoodDetails = () => {
                             )}
 
                             <div className="flex items-baseline gap-3">
-                                <span className="text-primary font-display-lg text-headline-lg font-extrabold">${unitPrice.toFixed(2)}</span>
+                                <span className="text-primary font-display-lg text-headline-lg font-extrabold">${configuredUnitPrice.toFixed(2)}</span>
                                 {hasDiscount && (
                                     <span className="text-on-surface-variant line-through text-lg">${Number(food.price).toFixed(2)}</span>
                                 )}
+                                {configuredUnitPrice > unitPrice && (
+                                    <span className="text-xs font-semibold text-on-surface-variant">
+                                        (Gốc ${unitPrice.toFixed(2)} + tùy chọn ${(configuredUnitPrice - unitPrice).toFixed(2)})
+                                    </span>
+                                )}
                             </div>
+
+                            {!outOfStock && (
+                                <FoodCustomizer
+                                    food={food}
+                                    selection={selection}
+                                    onChange={setSelection}
+                                />
+                            )}
 
                             {/* Dish-attached voucher & bulk quantity incentives */}
                             <div className="mt-4 space-y-2.5">

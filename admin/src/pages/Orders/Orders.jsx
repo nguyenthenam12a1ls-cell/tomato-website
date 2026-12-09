@@ -248,9 +248,16 @@ const Orders = () => {
                                             borderBottom: "1px solid var(--tm-border-subtle)",
                                         }}
                                     >
-                                        <span>
-                                            {item.name} × {item.quantity}
-                                        </span>
+                                        <div>
+                                            <span>
+                                                {item.name} × {item.quantity}
+                                            </span>
+                                            {item.optionsSummary && (
+                                                <div style={{ fontSize: '11px', color: '#b61a09', marginTop: '2px' }}>
+                                                    {item.optionsSummary}
+                                                </div>
+                                            )}
+                                        </div>
                                         <strong>${(Number(item.price) * Number(item.quantity)).toFixed(2)}</strong>
                                     </div>
                                 ))}
