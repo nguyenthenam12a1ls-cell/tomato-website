@@ -66,6 +66,7 @@ public static class ApiServiceExtensions
         .AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.AllowReadingFromString;
             options.JsonSerializerOptions.Converters.Add(new NullableDateTimeEmptyStringConverter());
         });
 

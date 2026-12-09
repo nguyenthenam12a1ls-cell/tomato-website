@@ -7,7 +7,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 const PlaceOrder = () => {
-  const { totalAmount, bulkDiscountInfo, food_list, cartItems, setCartItems, getEffectivePrice } = useContext(CartContext);
+  const { totalAmount, bulkDiscountInfo, food_list, cartItems, cartEntries = [], setCartItems, getEffectivePrice } = useContext(CartContext);
   const { token, user } = useAuth();
   const navigate = useNavigate();
 
@@ -32,6 +32,14 @@ const PlaceOrder = () => {
   const [paymentMethod, setPaymentMethod] = useState("stripe");
   const [showNewAddress, setShowNewAddress] = useState(true); // Default show for new users
   const [runtimeConfig, setRuntimeConfig] = useState({ deliveryFeeUSD: 2, vatRate: 0.08 });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const orderCompletedRef = useRef(false);
+
+  useEffect(() => {
+    if (user?.name) {
+      setData((prev) => prev.fullName ? prev : { ...prev, fullName: user.name });
+    }
+  }, [user]);
 
   useEffect(() => {
     foodApi.getPublicSettings()
@@ -62,28 +70,49 @@ const PlaceOrder = () => {
   const placeOrder = async (event) => {
     event.preventDefault();
     let orderItems = [];
-    food_list.forEach((item) => {
-      if (cartItems[item.id] > 0) {
-        orderItems.push({
-          ...item,
-          price: getEffectivePrice ? getEffectivePrice(item) : item.price,
-          quantity: cartItems[item.id]
+    if (cartEntries.length > 0) {
+      orderItems = cartEntries
+        .filter((entry) => entry.quantity > 0)
+        .map((entry) => {
+          const item = food_list.find((f) => f.id === entry.foodId);
+          return {
+            id: entry.foodId,
+            name: item?.name || `Food #${entry.foodId}`,
+            price: entry.unitPrice || (item ? (getEffectivePrice ? getEffectivePrice(item) : item.price) : 0),
+            quantity: entry.quantity,
+            customization: entry.customization || undefined,
+          };
         });
-      }
-    });
+    } else {
+      food_list.forEach((item) => {
+        if (cartItems[item.id] > 0) {
+          orderItems.push({
+            id: item.id,
+            name: item.name,
+            price: getEffectivePrice ? getEffectivePrice(item) : item.price,
+            quantity: cartItems[item.id]
+          });
+        }
+      });
+    }
+
+    const trimmedName = data.fullName.trim();
+    const nameParts = trimmedName ? trimmedName.split(/\s+/) : [];
+    const firstName = nameParts[0] || '';
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : firstName;
 
     let orderData = {
       // Map back to original structure if needed by backend, or just send the new one
       address: {
-        firstName: data.fullName.split(' ')[0] || '',
-        lastName: data.fullName.split(' ').slice(1).join(' ') || '',
+        firstName,
+        lastName,
         email: user?.email || '',
-        street: data.address,
+        street: data.address.trim(),
         city: data.city,
         state: data.district,
         zipcode: '00000',
         country: 'Vietnam',
-        phone: data.phone
+        phone: data.phone.trim()
       },
       items: orderItems,
       amount: totalAfterDiscount,
@@ -94,29 +123,40 @@ const PlaceOrder = () => {
       paymentMethod: paymentMethod
     };
 
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       let response = await orderApi.placeOrder(orderData);
       if (response.data.success) {
         if (paymentMethod === 'stripe' || paymentMethod === "vnpay") {
           const session_url = response.data.data ? response.data.data.session_url : response.data.session_url;
+          if (!session_url) {
+            toast.error("Không nhận được đường dẫn thanh toán từ hệ thống.");
+            return;
+          }
           window.location.replace(session_url);
         } else if (paymentMethod === "cod") {
-          setCartItems({});
+          orderCompletedRef.current = true;
           localStorage.removeItem("discountCode");
           localStorage.removeItem("discountPercent");
           localStorage.removeItem("activeVoucherCode");
+          setCartItems({});
           toast.success("Đặt hàng thành công!");
           navigate('/myorders');
         }
       } else {
         toast.error(response.data.message || "Không thể tạo đơn hàng");
       }
-    } catch {
-      toast.error("Lỗi server, không thể đặt hàng");
+    } catch (error) {
+      const msg = error?.response?.data?.message || error?.message || "Lỗi server, không thể đặt hàng";
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   useEffect(() => {
+    if (orderCompletedRef.current) return;
     if (!token) {
       navigate('/cart');
     } else if (totalAmount === 0) {
@@ -316,8 +356,8 @@ const PlaceOrder = () => {
               </div>
             </div>
 
-            <button type="submit" className="w-full mt-stack-lg bg-primary text-on-primary py-4 rounded-xl font-extrabold text-[18px] flex items-center justify-center gap-2 hover:bg-primary-container transition-all active:scale-95 shadow-md">
-              Xác nhận Đặt hàng
+            <button type="submit" disabled={isSubmitting} className="w-full mt-stack-lg bg-primary text-on-primary py-4 rounded-xl font-extrabold text-[18px] flex items-center justify-center gap-2 hover:bg-primary-container transition-all active:scale-95 shadow-md disabled:opacity-60 disabled:cursor-not-allowed">
+              {isSubmitting ? "Đang xử lý..." : "Xác nhận Đặt hàng"}
               <span className="material-symbols-outlined">arrow_forward</span>
             </button>
             <p className="mt-4 text-[11px] text-center text-on-surface-variant leading-relaxed">

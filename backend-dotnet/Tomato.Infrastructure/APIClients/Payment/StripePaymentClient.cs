@@ -233,10 +233,15 @@ public sealed class StripePaymentClient : IPaymentClient, IStripeWebhookParser, 
         return JsonDocument.Parse(body);
     }
 
-    private string GetSecretKey() =>
-        _configuration["Stripe:SecretKey"]
-        ?? _configuration["STRIPE_SECRET_KEY"]
-        ?? throw new InvalidOperationException("STRIPE_SECRET_KEY chưa được cấu hình trên hệ thống");
+    private string GetSecretKey()
+    {
+        var key = _configuration["Stripe:SecretKey"] ?? _configuration["STRIPE_SECRET_KEY"];
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            throw new BusinessRuleException("Cổng thanh toán Stripe chưa được cấu hình (thiếu STRIPE_SECRET_KEY). Vui lòng chọn Tiền mặt (COD) hoặc cấu hình Stripe key.");
+        }
+        return key;
+    }
 
     private static void AppendLineItemsFormParams(List<KeyValuePair<string, string>> form, PaymentInitiationRequest request)
     {

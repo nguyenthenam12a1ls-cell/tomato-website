@@ -15,8 +15,14 @@ const Verify = () => {
 
     useEffect(() => {
         const verifyPayment = async () => {
+            const parsedOrderId = Number(orderId);
+            if (!orderId || Number.isNaN(parsedOrderId) || parsedOrderId <= 0) {
+                toast.error("Mã đơn hàng không hợp lệ.");
+                navigate("/myorders");
+                return;
+            }
             try {
-                const response = await orderApi.verifyOrder({ success, orderId, sessionId });
+                const response = await orderApi.verifyOrder({ success, orderId: parsedOrderId, sessionId });
                 if (response.data.success) {
                     setCartItems({});
                     toast.success("Thanh toán đơn hàng thành công!");

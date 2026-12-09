@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,9 +22,13 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
 
     public Task<PaymentInitiationResult> InitiatePaymentAsync(PaymentInitiationRequest request, CancellationToken ct = default)
     {
-        var tmnCode = _configuration["VnPay:TmnCode"] ?? _configuration["VNP_TMNCODE"] ?? string.Empty;
-        var secretKey = _configuration["VnPay:HashSecret"] ?? _configuration["VNP_HASHSECRET"] ?? string.Empty;
-        var vnpUrl = _configuration["VnPay:Url"] ?? _configuration["VNP_URL"] ?? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+        var tmnCode = (_configuration["VnPay:TmnCode"] ?? _configuration["VNP_TMNCODE"] ?? string.Empty).Trim();
+        var secretKey = (_configuration["VnPay:HashSecret"] ?? _configuration["VNP_HASHSECRET"] ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(tmnCode) || string.IsNullOrWhiteSpace(secretKey))
+        {
+            throw new BusinessRuleException("Cổng thanh toán VNPay chưa được cấu hình (thiếu VNP_TMNCODE / VNP_HASHSECRET). Vui lòng chọn Tiền mặt (COD) hoặc cấu hình VNPay.");
+        }
+        var vnpUrl = (_configuration["VnPay:Url"] ?? _configuration["VNP_URL"] ?? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html").Trim();
 
         var amountVnd = Math.Round(request.AmountUsd * UsdToVndRate, 0, MidpointRounding.AwayFromZero);
         var vnpAmount = (long)Math.Round(amountVnd * 100, 0, MidpointRounding.AwayFromZero);
@@ -34,13 +39,17 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
         var vietnamNow = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7));
         var createDate = vietnamNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
 
+        var clientIp = string.IsNullOrWhiteSpace(request.ClientIp) || request.ClientIp == "::1"
+            ? "127.0.0.1"
+            : request.ClientIp.Trim();
+
         var vnpParams = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["vnp_Amount"] = vnpAmount.ToString(CultureInfo.InvariantCulture),
             ["vnp_Command"] = "pay",
             ["vnp_CreateDate"] = createDate,
             ["vnp_CurrCode"] = "VND",
-            ["vnp_IpAddr"] = string.IsNullOrWhiteSpace(request.ClientIp) ? "127.0.0.1" : request.ClientIp,
+            ["vnp_IpAddr"] = clientIp,
             ["vnp_Locale"] = "vn",
             ["vnp_OrderInfo"] = $"Thanh toan don hang {request.OrderId}",
             ["vnp_OrderType"] = "other",
@@ -79,7 +88,7 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
             return false;
         }
 
-        var secretKey = _configuration["VnPay:HashSecret"] ?? _configuration["VNP_HASHSECRET"] ?? string.Empty;
+        var secretKey = (_configuration["VnPay:HashSecret"] ?? _configuration["VNP_HASHSECRET"] ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(secretKey))
         {
             return false;
@@ -120,5 +129,7 @@ public sealed class VnPayPaymentClient : IPaymentClient, IVnPaySignatureVerifier
     }
 
     private static string BuildQueryString(SortedDictionary<string, string> sortedParams) =>
-        string.Join("&", sortedParams.Select(kv => $"{kv.Key}={kv.Value}"));
+        string.Join("&", sortedParams
+            .Where(kv => !string.IsNullOrEmpty(kv.Value))
+            .Select(kv => $"{WebUtility.UrlEncode(kv.Key)}={WebUtility.UrlEncode(kv.Value)}"));
 }

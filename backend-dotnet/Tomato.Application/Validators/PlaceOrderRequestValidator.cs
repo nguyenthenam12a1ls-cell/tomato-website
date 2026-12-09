@@ -20,8 +20,7 @@ public sealed class PlaceOrderRequestValidator : AbstractValidator<PlaceOrderReq
 
         When(x => x.Address is not null, () =>
         {
-            RuleFor(x => x.Address.FirstName).NotEmpty().WithMessage("Thiếu họ");
-            RuleFor(x => x.Address.LastName).NotEmpty().WithMessage("Thiếu tên");
+            RuleFor(x => x.Address.FirstName).NotEmpty().WithMessage("Thiếu họ tên người nhận");
             RuleFor(x => x.Address.Email).NotEmpty().EmailAddress().WithMessage("Email không hợp lệ");
             RuleFor(x => x.Address.Street).NotEmpty().WithMessage("Thiếu tên đường");
             RuleFor(x => x.Address.City).NotEmpty().WithMessage("Thiếu tên thành phố");
